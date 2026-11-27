@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Turjo Cut</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f4f4f6;--pn:#fff;--tx:#17171c;--mu:#6b6b76;--ac:#2f6bff;--bd:#d9d9e0}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f0f13;--pn:#1a1a21;--tx:#f1f1f5;--mu:#9a9aa6;--ac:#4d86ff;--bd:#2d2d38}}
+:root[data-theme="dark"]{--bg:#0f0f13;--pn:#1a1a21;--tx:#f1f1f5;--mu:#9a9aa6;--ac:#4d86ff;--bd:#2d2d38}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.app{max-width:960px;margin:auto;padding:10px;display:flex;flex-direction:column;gap:10px}
+canvas{display:block;margin:auto;max-width:100%;max-height:48vh;background:#000;border-radius:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,.btn,select,input[type=text]{font:inherit;color:var(--tx);background:var(--pn);border:1px solid var(--bd);border-radius:8px;padding:8px 12px}
+button,.btn{cursor:pointer}
+.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+#tl{position:relative;display:flex;gap:4px;overflow-x:auto;padding:8px;background:var(--pn);border:1px solid var(--bd);border-radius:10px;min-height:64px}
+.clip{flex:none;height:46px;border-radius:6px;background:var(--bd);padding:4px 6px;font-size:12px;overflow:hidden;white-space:nowrap;cursor:pointer;border:2px solid transparent}
+.clip.on{border-color:var(--ac)}
+#ph{position:absolute;top:0;bottom:0;width:2px;background:#ff3b5c;pointer-events:none;margin-left:8px}
+.panel{background:var(--pn);border:1px solid var(--bd);border-radius:10px;padding:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.panel label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mu)}
+.panel input[type=range]{width:100%}
+#tm{color:var(--mu);font-variant-numeric:tabular-nums}
+</style></head><body>
+<div class="app">
+<canvas id="cv" width="1280" height="720"></canvas>
+<div class="row">
+<button id="pl" class="pri">Play</button><span id="tm">0:00 / 0:00</span>
+<select id="ra"><option value="1280x720">16:9</option><option value="720x1280">9:16</option><option value="1000x1000">1:1</option></select>
+</div>
+<div class="row">
+<label class="btn">Add videos<input id="f" type="file" accept="video/*" multiple hidden></label>
+<button id="sp">Split</button><button id="del">Delete</button><button id="ex" class="pri">Export</button>
+</div>
+<div id="tl"></div>
+<div class="panel" id="pn">
+<label>Trim start<input id="ts" type="range" min="0" max="1" step="0.1"></label>
+<label>Trim end<input id="te" type="range" min="0" max="1" step="0.1"></label>
+<label>Speed<select id="sd"><option>0.5</option><option selected>1</option><option>1.5</option><option>2</option><option>3</option></select></label>
+<label>Filter<select id="fl"><option value="none">None</option><option value="grayscale(1)">Black and white</option><option value="sepia(.7)">Warm</option><option value="saturate(1.6) contrast(1.1)">Vivid</option><option value="brightness(1.2) contrast(.9)">Bright</option></select></label>
+<label>Text<input id="tx" type="text" placeholder="Type a caption"></label>
+<label>Text size<input id="sz" type="range" min="24" max="140" value="60"></label>
+<label>Text position<select id="ps"><option value="bot">Bottom</option><option value="mid">Middle</option><option value="top">Top</option></select></label>
+</div>
+<p style="color:var(--mu);font-size:13px;margin:0">Export records in real time and saves a WebM file. Works best in Chrome.</p>
+</div>
+<script>
+const $=id=>document.getElementById(id),cv=$('cv'),cx=cv.getContext('2d'),vd=document.createElement('video');
+vd.playsInline=true;
+let clips=[],sel=-1,ci=0,tPos=0,playing=false,exporting=false,curSrc=null,ac,dest,gain,rec,chunks=[];
+const dur=c=>(c.end-c.start)/c.speed,total=()=>clips.reduce((a,c)=>a+dur(c),0),w=c=>Math.max(60,dur(c)*40);
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const startOf=i=>clips.slice(0,i).reduce((a,c)=>a+dur(c),0);
+function initAudio(){if(ac)return;ac=new AudioContext();const s=ac.createMediaElementSource(vd);dest=ac.createMediaStreamDestination();gain=ac.createGain();s.connect(gain);gain.connect(ac.destination);s.connect(dest)}
+const meta=u=>new Promise(r=>{const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>r(v.duration);v.src=u});
+$('f').onchange=async e=>{for(const f of e.target.files){const u=URL.createObjectURL(f),d=await meta(u);clips.push({src:u,name:f.name,start:0,end:d,max:d,speed:1,filter:'none',text:'',size:60,pos:'bot'})}e.target.value='';sel=clips.length-1;render();sync();seek(startOf(sel))};
+const load=c=>new Promise(r=>{if(curSrc===c.src)return r();curSrc=c.src;vd.onloadedmetadata=()=>r();vd.src=c.src});
+function at(t){let a=0;for(let i=0;i<clips.length;i++){const d=dur(clips[i]);if(t<a+d||i==clips.length-1)return[i,Math.min(Math.max(t-a,0),d)];a+=d}return[0,0]}
+async function seek(t){if(!clips.length){draw();return}tPos=t;const[i,l]=at(t);ci=i;const c=clips[i];await load(c);await new Promise(r=>{vd.onseeked=r;setTimeout(r,300);vd.currentTime=c.start+l*c.speed});draw();ui()}
+function draw(){const c=clips[ci],W=cv.width,H=cv.height;cx.fillStyle='#000';cx.fillRect(0,0,W,H);if(!c)return;const vw=vd.videoWidth||W,vh=vd.videoHeight||H,s=Math.min(W/vw,H/vh);cx.filter=c.filter;cx.drawImage(vd,(W-vw*s)/2,(H-vh*s)/2,vw*s,vh*s);cx.filter='none';
+if(c.text){const z=c.size*W/1280;cx.font='700 '+z+'px system-ui,sans-serif';cx.textAlign='center';cx.lineWidth=z/8;cx.strokeStyle='#000';cx.fillStyle='#fff';const y=c.pos=='top'?z+30:c.pos=='mid'?H/2+z/3:H-40;cx.strokeText(c.text,W/2,y);cx.fillText(c.text,W/2,y)}}
+async function play(){if(!clips.length)return;initAudio();await ac.resume();if(tPos>=total()-.05)tPos=0;await seek(tPos);playing=true;$('pl').textContent='Pause';vd.playbackRate=clips[ci].speed;vd.play();loop()}
+function pause(){playing=false;vd.pause();$('pl').textContent='Play'}
+async function nextClip(){ci++;const c=clips[ci];await load(c);vd.currentTime=c.start;vd.playbackRate=c.speed;await vd.play();loop()}
+function loop(){if(!playing)return;const c=clips[ci];if(vd.currentTime>=c.end-.03||vd.ended){if(ci<clips.length-1){nextClip();return}pause();tPos=total();draw();ui();if(exporting)finish();return}
+tPos=startOf(ci)+(vd.currentTime-c.start)/c.speed;draw();ui();requestAnimationFrame(loop)}
+function ui(){let x=0;for(let i=0;i<ci;i++)x+=w(clips[i])+4;const c=clips[ci];if(c)x+=(tPos-startOf(ci))/dur(c)*w(c);$('ph').style.left=x+'px';$('tm').textContent=fmt(tPos)+' / '+fmt(total())}
+function render(){const tl=$('tl');tl.innerHTML='';clips.forEach((c,i)=>{const d=document.createElement('div');d.className='clip'+(i==sel?' on':'');d.style.width=w(c)+'px';d.textContent=c.name+' '+dur(c).toFixed(1)+'s';d.onclick=e=>{pause();sel=i;render();sync();seek(startOf(i)+e.offsetX/w(c)*dur(c))};tl.appendChild(d)});const p=document.createElement('div');p.id='ph';tl.appendChild(p);ui()}
+function sync(){const c=clips[sel];if(!c)return;$('ts').max=$('te').max=c.max;$('ts').value=c.start;$('te').value=c.end;$('sd').value=c.speed;$('fl').value=c.filter;$('tx').value=c.text;$('sz').value=c.size;$('ps').value=c.pos}
+function edit(){const c=clips[sel];if(!c)return;pause();let s=+$('ts').value,e=+$('te').value;if(e-s<.3){e=Math.min(c.max,s+.3);if(e-s<.3)s=e-.3}c.start=s;c.end=e;c.speed=+$('sd').value;c.filter=$('fl').value;c.text=$('tx').value;c.size=+$('sz').value;c.pos=$('ps').value;render();seek(Math.min(tPos,total()-.01))}
+['ts','te','sd','fl','tx','sz','ps'].forEach(id=>$(id).oninput=edit);
+$('pl').onclick=()=>playing?pause():play();
+$('sp').onclick=()=>{if(sel<0)return;pause();const[i,l]=at(tPos),c=clips[i],m=c.start+l*c.speed;if(m<=c.start+.2||m>=c.end-.2)return;clips.splice(i+1,0,{...c,start:m});c.end=m;sel=i;render()};
+$('del').onclick=()=>{if(sel<0)return;pause();clips.splice(sel,1);sel=clips.length?0:-1;ci=0;tPos=0;render();sync();seek(0)};
+$('ra').onchange=e=>{const[a,b]=e.target.value.split('x');cv.width=+a;cv.height=+b;draw()};
+$('ex').onclick=async()=>{if(!clips.length||exporting)return;initAudio();await ac.resume();const st=new MediaStream([...cv.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
+const mt=MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')?'video/webm;codecs=vp9,opus':'video/webm';rec=new MediaRecorder(st,{mimeType:mt,videoBitsPerSecond:8e6});chunks=[];rec.ondataavailable=e=>chunks.push(e.data);
+rec.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(chunks,{type:'video/webm'}));a.download='turjo-cut.webm';a.click();$('ex').textContent='Export'};
+exporting=true;gain.gain.value=0;rec.start();tPos=0;$('ex').textContent='Exporting...';play()};
+function finish(){exporting=false;gain.gain.value=1;setTimeout(()=>rec.stop(),300)}
+render();
+</script></body></html>

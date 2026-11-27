@@ -1,0 +1,21 @@
+{
+  "name": "turjo-cut",
+  "version": "0.1.0",
+  "description": "Turjo Cut video editor",
+  "main": "main.js",
+  "author": "AR Sumon",
+  "scripts": { "start": "electron ." },
+  "devDependencies": {
+    "@capacitor/android": "^6.1.0",
+    "@capacitor/cli": "^6.1.0",
+    "@capacitor/core": "^6.1.0",
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.arsumon.turjocut",
+    "productName": "Turjo Cut",
+    "files": ["main.js", "www/**/*"],
+    "win": { "target": "portable" }
+  }
+}
