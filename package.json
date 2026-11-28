@@ -1,21 +1,27 @@
 {
   "name": "turjo-cut",
-  "version": "0.1.0",
-  "description": "Turjo Cut video editor",
+  "version": "0.2.0",
+  "description": "AR Video Pro video editor",
   "main": "main.js",
   "author": "AR Sumon",
   "scripts": { "start": "electron ." },
+  "dependencies": {
+    "ffmpeg-static": "^5.2.0"
+  },
   "devDependencies": {
     "@capacitor/android": "^6.1.0",
     "@capacitor/cli": "^6.1.0",
     "@capacitor/core": "^6.1.0",
+    "@capacitor/filesystem": "^6.0.0",
+    "@capacitor/share": "^6.0.0",
     "electron": "^31.0.0",
     "electron-builder": "^24.13.3"
   },
   "build": {
     "appId": "com.arsumon.turjocut",
-    "productName": "Turjo Cut",
-    "files": ["main.js", "www/**/*"],
+    "productName": "AR Video Pro",
+    "files": ["main.js", "preload.js", "www/**/*"],
+    "asarUnpack": ["node_modules/ffmpeg-static/**"],
     "win": { "target": "portable" }
   }
 }
