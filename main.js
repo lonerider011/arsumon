@@ -41,7 +41,9 @@ const probe = p => new Promise(r => {
 const atempo = s => { const a = []; while (s > 2) { a.push('atempo=2'); s /= 2; } while (s < .5) { a.push('atempo=.5'); s *= 2; } a.push('atempo=' + s); return a.join(','); };
 const eqf = c => `eq=brightness=${((c.br - 100) / 250).toFixed(3)}:contrast=${(c.ct / 100).toFixed(3)}:saturation=${(c.sat / 100).toFixed(3)}`
   + (c.hue ? `,hue=h=${c.hue}` : '') + (c.warm ? `,colorchannelmixer=rr=${(1 + c.warm / 400).toFixed(3)}:bb=${(1 - c.warm / 400).toFixed(3)}` : '')
-  + (c.sharp ? `,unsharp=5:5:${(c.sharp / 100 * 1.5).toFixed(2)}` : '');
+  + (c.sharp ? `,unsharp=5:5:${(c.sharp / 100 * 1.5).toFixed(2)}` : '')
+  + (c.curve ? `,curves=all='${c.curve.map((y, i) => `${(i / (c.curve.length - 1)).toFixed(4)}/${y.toFixed(3)}`).join(' ')}'` : '')
+  + (c.vig ? `,vignette=a=${(Math.PI / 2 * (1 - c.vig / 100 * .85)).toFixed(3)}` : '');
 function vfx(pr, c, W, H, fit) {
   const k = (fit === 'fit' ? Math.min : Math.max)(W / pr.w, H / pr.h) * c.s, tw = Math.max(2, Math.round(pr.w * k / 2) * 2), th = Math.max(2, Math.round(pr.h * k / 2) * 2);
   return `scale=${tw}:${th},${eqf(c)}` + (c.r ? `,format=rgba,rotate=${(c.r * Math.PI / 180).toFixed(4)}:ow=hypot(iw\\,ih):oh=ow:c=none` : '')
@@ -93,9 +95,10 @@ ipcMain.handle('fast-export', async (e, j) => {
     F.push(`${lab}format=yuv420p[vout]`);
     (j.audio || []).forEach((a, i) => {
       const ix = add(a.p || wr(a.bytes, 'webm')), ms = Math.round(a.at * 1000);
-      F.push(`[${ix}:a]atrim=${a.off || 0}:${(a.off || 0) + a.dur},asetpts=PTS-STARTPTS,volume=${a.vol},aresample=48000,aformat=channel_layouts=stereo,adelay=${ms}|${ms}[at${i}]`); AL.push(`[at${i}]`);
+      F.push(`[${ix}:a]atrim=${a.off || 0}:${(a.off || 0) + a.dur * (a.speed || 1)},asetpts=PTS-STARTPTS,${atempo(a.speed || 1)},volume=${a.vol},aresample=48000,aformat=channel_layouts=stereo,adelay=${ms}|${ms}[at${i}]`); AL.push(`[at${i}]`);
     });
     const fx = []; if (j.nr) fx.push('highpass=f=150', 'lowpass=f=9000'); if (j.en) fx.push('acompressor=threshold=0.032:ratio=6', 'equalizer=f=3000:t=q:w=1:g=4');
+    if (j.bs) fx.push('bass=g=' + j.bs); if (j.tb) fx.push('treble=g=' + j.tb); if (j.ld) fx.push('volume=' + j.ld + 'dB', 'alimiter=limit=0.95');
     F.push((AL.length > 1 ? `${AL.join('')}amix=inputs=${AL.length}:duration=longest:dropout_transition=0,volume=${AL.length}` : `${AL[0]}anull`) + (fx.length ? ',' + fx.join(',') : '') + '[aout]');
     const fp = path.join(os.tmpdir(), `arvp-f-${Date.now()}.txt`); fs.writeFileSync(fp, F.join(';\n')); tmp.push(fp);
     args.push('-filter_complex_script', fp, '-map', '[vout]', '-map', '[aout]', '-t', String(j.total), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', filePath);
