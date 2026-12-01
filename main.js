@@ -52,6 +52,19 @@ function vfx(pr, c, W, H, fit) {
 const pos = (c, W, H) => `x=(main_w-overlay_w)/2+(${(c.x * W).toFixed(1)}):y=(main_h-overlay_h)/2+(${(c.y * H).toFixed(1)})`;
 const XF = { fade: 'fade', slide: 'slideleft', wipe: 'wiperight', zoom: 'zoomin', flash: 'fadewhite' };
 
+/* VR stabilizer: two-pass vidstab (best), deshake as fallback */
+const LVL = { 1: { sh: 4, sm: 10, z: 2, rx: 16 }, 2: { sh: 6, sm: 25, z: 4, rx: 32 }, 3: { sh: 8, sm: 45, z: 7, rx: 64 } };
+async function stabChain(c, pre, len, i, tmp) {
+  if (!c.stab) return '';
+  const L = LVL[c.stab], name = `arvp-${Date.now()}-${i}.trf`, full = path.join(os.tmpdir(), name);
+  const ok = await new Promise(r => {
+    const p = spawn(ffmpegPath, ['-y', '-hide_banner', '-ss', String(c.start), '-t', String(len), '-i', c.p, '-vf', `${pre}vidstabdetect=shakiness=${L.sh}:accuracy=15:result=${name}`, '-an', '-f', 'null', '-'], { cwd: os.tmpdir() });
+    p.on('error', () => r(false)); p.on('close', code => r(code === 0 && fs.existsSync(full)));
+  });
+  if (ok) { tmp.push(full); return `vidstabtransform=input=${name}:smoothing=${L.sm}:zoom=${L.z}:optzoom=0:interpol=bicubic,unsharp=5:5:0.6:5:5:0,`; }
+  return `deshake=rx=${L.rx}:ry=${L.rx}:edge=mirror,`;
+}
+
 ipcMain.handle('fast-export', async (e, j) => {
   const win = BrowserWindow.fromWebContents(e.sender);
   const { filePath, canceled } = await dialog.showSaveDialog(win, { defaultPath: 'ar-video-pro.mp4', filters: [{ name: 'MP4 video', extensions: ['mp4'] }] });
@@ -63,7 +76,8 @@ ipcMain.handle('fast-export', async (e, j) => {
     const C = j.clips, durs = C.map(c => (c.end - c.start) / c.speed);
     for (let i = 0; i < C.length; i++) {
       const c = C[i], pr = await probe(c.p), len = c.end - c.start, ix = add(c.p, ['-ss', c.start, '-t', len]);
-      F.push(`[${ix}:v]setpts=(PTS-STARTPTS)/${c.speed},fps=30,${vfx(pr, c, W, H, j.fit)}[v${i}]`);
+      const pre = `setpts=(PTS-STARTPTS)/${c.speed},fps=30,`, st = await stabChain(c, pre, len, i, tmp);
+      F.push(`[${ix}:v]${pre}${st}${vfx(pr, c, W, H, j.fit)}[v${i}]`);
       F.push(`color=c=black:s=${W}x${H}:r=30:d=${durs[i].toFixed(3)}[bg${i}]`);
       F.push(`[bg${i}][v${i}]overlay=${pos(c, W, H)}:shortest=1,format=yuv420p,fps=30[c${i}]`);
       F.push(pr.a && !c.mute ? `[${ix}:a]asetpts=PTS-STARTPTS,${atempo(c.speed)},volume=${c.vol},aresample=48000,aformat=channel_layouts=stereo[a${i}]`
@@ -103,7 +117,7 @@ ipcMain.handle('fast-export', async (e, j) => {
     const fp = path.join(os.tmpdir(), `arvp-f-${Date.now()}.txt`); fs.writeFileSync(fp, F.join(';\n')); tmp.push(fp);
     args.push('-filter_complex_script', fp, '-map', '[vout]', '-map', '[aout]', '-t', String(j.total), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', filePath);
     return await new Promise(res => {
-      const p = spawn(ffmpegPath, args); let err = '';
+      const p = spawn(ffmpegPath, args, { cwd: os.tmpdir() }); let err = '';
       p.stderr.on('data', d => {
         const s = d.toString(); err = (err + s).slice(-1500);
         const m = s.match(/time=(\d+):(\d+):(\d+\.?\d*)/g);
