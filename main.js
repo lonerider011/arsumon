@@ -103,8 +103,16 @@ ipcMain.handle('fast-export', async (e, j) => {
     }
     const L = j.layers || [];
     for (let i = 0; i < L.length; i++) {
-      const ix = add(wr(L[i].png, 'png'));
-      F.push(`${lab}[${ix}:v]overlay=0:0:enable='between(t,${L[i].from.toFixed(3)},${L[i].to.toFixed(3)})'[l${i}]`); lab = `[l${i}]`;
+      if (L[i].frames) {
+        const base = path.join(os.tmpdir(), `arvp-s${Date.now()}-${i}-`);
+        L[i].frames.forEach((b, k) => { const f = `${base}${String(k).padStart(3, '0')}.png`; fs.writeFileSync(f, Buffer.from(b)); tmp.push(f); });
+        const ix = add(`${base}%03d.png`, ['-framerate', '30']);
+        F.push(`[${ix}:v]setpts=PTS+${L[i].from.toFixed(3)}/TB[lf${i}]`);
+        F.push(`${lab}[lf${i}]overlay=0:0:eof_action=pass[l${i}]`); lab = `[l${i}]`;
+      } else {
+        const ix = add(wr(L[i].png, 'png'));
+        F.push(`${lab}[${ix}:v]overlay=0:0:enable='between(t,${L[i].from.toFixed(3)},${L[i].to.toFixed(3)})'[l${i}]`); lab = `[l${i}]`;
+      }
     }
     F.push(`${lab}format=yuv420p[vout]`);
     (j.audio || []).forEach((a, i) => {
