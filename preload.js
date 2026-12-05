@@ -1,0 +1,8 @@
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+contextBridge.exposeInMainWorld('turjo', {
+  saveVideo: (buf, ext) => ipcRenderer.invoke('save-video', buf, ext),
+  pathOf: f => webUtils.getPathForFile(f),
+  fastExport: job => ipcRenderer.invoke('fast-export', job),
+  cancelExport: () => ipcRenderer.invoke('cancel-export'),
+  onProgress: cb => ipcRenderer.on('fast-progress', (e, v) => cb(v))
+});
