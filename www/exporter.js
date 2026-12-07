@@ -24,11 +24,27 @@ module.exports = function (ffmpegPath) {
 
   /* ---------- encoders ---------- */
   const ENCS = [
-    { id: 'nvenc', codec: 'h264_nvenc', name: 'GPU (NVIDIA)', v: ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', '20', '-b:v', '0', '-maxrate', '40M', '-bufsize', '80M'] },
-    { id: 'qsv', codec: 'h264_qsv', name: 'GPU (Intel)', v: ['-c:v', 'h264_qsv', '-preset', 'veryfast', '-global_quality', '21'] },
-    { id: 'amf', codec: 'h264_amf', name: 'GPU (AMD)', v: ['-c:v', 'h264_amf', '-quality', 'speed', '-rc', 'cqp', '-qp_i', '20', '-qp_p', '22', '-qp_b', '22'] },
-    { id: 'x264', codec: 'libx264', name: 'CPU', v: ['-c:v', 'libx264', '-preset', 'superfast', '-crf', '19'] }
+    { id: 'nvenc', codec: 'h264_nvenc', name: 'GPU (NVIDIA)',
+      fast: ['-c:v', 'h264_nvenc', '-preset', 'p1', '-rc', 'vbr', '-cq', '23', '-b:v', '0', '-maxrate', '50M', '-bufsize', '100M', '-bf', '0'],
+      balanced: ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', '20', '-b:v', '0', '-maxrate', '40M', '-bufsize', '80M'],
+      quality: ['-c:v', 'h264_nvenc', '-preset', 'p6', '-rc', 'vbr', '-cq', '18', '-b:v', '0', '-maxrate', '35M', '-bufsize', '70M'] },
+    { id: 'qsv', codec: 'h264_qsv', name: 'GPU (Intel)',
+      fast: ['-c:v', 'h264_qsv', '-preset', 'veryfast', '-global_quality', '24', '-look_ahead', '0'],
+      balanced: ['-c:v', 'h264_qsv', '-preset', 'faster', '-global_quality', '21'],
+      quality: ['-c:v', 'h264_qsv', '-preset', 'medium', '-global_quality', '19'] },
+    { id: 'amf', codec: 'h264_amf', name: 'GPU (AMD)',
+      fast: ['-c:v', 'h264_amf', '-quality', 'speed', '-rc', 'cqp', '-qp_i', '24', '-qp_p', '26', '-qp_b', '26'],
+      balanced: ['-c:v', 'h264_amf', '-quality', 'balanced', '-rc', 'cqp', '-qp_i', '20', '-qp_p', '22', '-qp_b', '22'],
+      quality: ['-c:v', 'h264_amf', '-quality', 'quality', '-rc', 'cqp', '-qp_i', '18', '-qp_p', '20', '-qp_b', '20'] },
+    { id: 'x264', codec: 'libx264', name: 'CPU',
+      fast: ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23', '-tune', 'fastdecode'],
+      balanced: ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20'],
+      quality: ['-c:v', 'libx264', '-preset', 'fast', '-crf', '18'] }
   ];
+  function encArgs(en, mode) {
+    const m = mode || 'balanced';
+    return en[m] || en.balanced || en.fast || ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23'];
+  }
   let ENC = null;
   async function pickEncoder() {
     if (ENC) return ENC;
@@ -36,7 +52,7 @@ module.exports = function (ffmpegPath) {
     for (const en of ENCS) {
       if (en.id === 'x264') { ENC = en; break; }
       if (!txt.includes(en.codec)) continue;
-      const r = await run(['-hide_banner', '-f', 'lavfi', '-i', 'color=c=black:s=1280x720:d=0.5:r=30', '-frames:v', '10', ...en.v, '-pix_fmt', 'yuv420p', '-f', 'null', '-'], { timeout: 10000 });
+      const r = await run(['-hide_banner', '-f', 'lavfi', '-i', 'color=c=black:s=1280x720:d=0.5:r=30', '-frames:v', '10', ...encArgs(en, 'fast'), '-pix_fmt', 'yuv420p', '-f', 'null', '-'], { timeout: 10000 });
       if (r.code === 0) { ENC = en; break; }
     }
     return ENC || ENCS[3];
@@ -92,12 +108,22 @@ module.exports = function (ffmpegPath) {
       const c = C[i], pr = await probe(c.p), len = c.end - c.start, d = durs[i].toFixed(3), ix = add(c.p, ['-ss', c.start, '-t', len], true);
       const pre = `setpts=(PTS-STARTPTS)/${c.speed},fps=30,`;
       if (c.stab && stage) stage({ stage: 'stab', msg: `Clip ${i + 1} of ${C.length}` });
-      const st = await stabChain(c, pre, len, i, tmp), base = `[${ix}:v]${pre}${st}`, grd = grade(c), kf = c.kf && c.kf.length ? c.kf : null;
-      const ident = c.s === 1 && !c.x && !c.y && (c.o ?? 100) >= 100 && !c.r;
+      const st = await stabChain(c, pre, len, i, tmp);
+      /* 360°: convert equirectangular to flat view from yaw/pitch/fov */
+      let v360f = '';
+      if (c.is360 && !c.keep360) {
+        const yaw = (c.yaw || 0).toFixed(2), pitch = (c.pitch || 0).toFixed(2), fov = (c.fov || 90).toFixed(1);
+        v360f = `v360=e:flat:yaw=${yaw}:pitch=${pitch}:h_fov=${fov}:w=${W}:h=${H},`;
+      }
+      const base = `[${ix}:v]${pre}${st}${v360f}`, grd = grade(c), kf = c.kf && c.kf.length ? c.kf : null;
+      const ident = c.s === 1 && !c.x && !c.y && (c.o ?? 100) >= 100 && !c.r && !(c.is360 && !c.keep360);
       if (!kf && ident) {
         const sc = j.fit === 'fit' ? `scale=${W}:${H}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:black`
           : `scale=${W}:${H}:force_original_aspect_ratio=increase:force_divisible_by=2,crop=${W}:${H}`;
         F.push(`${base}${[sc, ...grd, 'setsar=1', 'format=yuv420p'].join(',')}[c${i}]`);
+      } else if (!kf && c.is360 && !c.keep360) {
+        /* already sized by v360 */
+        F.push(`${base}${[...grd, 'setsar=1', 'format=yuv420p'].join(',')}[c${i}]`);
       } else if (kf) {
         const k0 = (j.fit === 'fit' ? Math.min : Math.max)(W / pr.w, H / pr.h), bw = Math.max(2, Math.round(pr.w * k0 / 2) * 2), bh = Math.max(2, Math.round(pr.h * k0 / 2) * 2), sx = kfExpr(kf, 's');
         F.push(`${base}${[`scale=${bw}:${bh}`, ...grd].join(',')},scale=w='trunc(${bw}*max(0.1,${sx})/2)*2':h='trunc(${bh}*max(0.1,${sx})/2)*2':eval=frame[v${i}]`);
@@ -193,9 +219,17 @@ module.exports = function (ffmpegPath) {
       let last = '';
       for (const at of attempts) {
         if (ctl.canceled) break;
+        const mode = j.exportMode || 'balanced';
         const args = ['-y', '-hide_banner', '-nostats', '-progress', 'pipe:1'];
-        g.INP.forEach(i => { if (i.hw && at.hw) args.push('-hwaccel', 'auto'); args.push(...i.pre, '-i', i.p); });
-        args.push('-filter_complex_script', fp, '-map', '[vout]', '-map', '[aout]', '-t', String(j.total), ...at.enc.v, '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', outPath);
+        if (mode === 'fast') args.push('-threads', '0');
+        g.INP.forEach(i => {
+          if (i.hw && at.hw) {
+            args.push('-hwaccel', 'auto');
+          }
+          args.push(...i.pre, '-i', i.p);
+        });
+        const ea = encArgs(at.enc, mode);
+        args.push('-filter_complex_script', fp, '-map', '[vout]', '-map', '[aout]', '-t', String(j.total), ...ea, '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', mode === 'fast' ? '128k' : '192k', '-movflags', '+faststart', outPath);
         const r = await runEnc(args, j.total, at.enc, hooks, ctl);
         if (r.ok) return { ok: true, seconds: (Date.now() - t0) / 1000, enc: at.enc.name };
         last = r.error; if (ctl.canceled) break;
