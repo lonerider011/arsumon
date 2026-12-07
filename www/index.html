@@ -383,7 +383,8 @@ cx.fillStyle='rgba(255,255,255,0.9)';cx.fillRect(split-1.5,0,3,H);
 cx.beginPath();cx.arc(split,H/2,11,0,Math.PI*2);cx.fillStyle='#fff';cx.fill();cx.strokeStyle='#4d86ff';cx.lineWidth=2;cx.stroke();
 cx.fillStyle='rgba(0,0,0,0.65)';cx.font='bold 13px system-ui,sans-serif';
 const tw1=cx.measureText('Original').width;cx.fillRect(8,8,tw1+12,22);cx.fillStyle='#fff';cx.textBaseline='middle';cx.fillText('Original',14,19);
-const tw2=cx.measureText('Graded').width;cx.fillStyle='rgba(0,0,0,0.65)';cx.fillRect(W-tw2-20,8,tw2+12,22);cx.fillStyle='#fff';
+const tw2=cx.measureText('Graded').width;cx.fillStyle='rgba(0,0,0,0.65)';cx.fillRect(W-tw2-20,8,tw2+12,22);cx.fillStyle='#fff';cx.fillText('Graded',W-tw2-14,19);
+}
 drawAllO();
 if(c.text)drawText(cx,c,tPos-startOf(ci),dur(c),W,H);
 if(logo.img){const b=lb(),t=tPos;let x=b.x,y=b.y,a=logo.op/100,sc=1,rot=0;
