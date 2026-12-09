@@ -486,20 +486,30 @@ $('tl').onpointerdown=e=>{
   if(e.target.closest('.clip'))return;
   pause();
   const p=tlXY(e);
-  marquee={x0:p.x,y0:p.y,x1:p.x,y1:p.y};mqMoved=false;
-  let box=$('marquee');if(!box){box=document.createElement('div');box.id='marquee';$('tl').appendChild(box)}
-  box.style.display='none';
+  /* Ctrl/Shift/Cmd + drag on empty area = box select; plain drag = move red pointer */
+  if(e.ctrlKey||e.metaKey||e.shiftKey){
+    marquee={x0:p.x,y0:p.y,x1:p.x,y1:p.y};mqMoved=false;scr=false;
+    let box=$('marquee');if(!box){box=document.createElement('div');box.id='marquee';$('tl').appendChild(box)}
+    box.style.display='none';
+    $('tl').setPointerCapture(e.pointerId);
+    return;
+  }
+  marquee=null;mqMoved=false;scr=true;
   $('tl').setPointerCapture(e.pointerId);
+  scrubTo(px2t(e));
 };
 $('tl').onpointermove=e=>{
-  if(!marquee){if(scr)scrubTo(px2t(e));return}
-  const p=tlXY(e);
-  marquee.x1=p.x;marquee.y1=p.y;
-  if(Math.abs(marquee.x1-marquee.x0)>4||Math.abs(marquee.y1-marquee.y0)>4){
-    mqMoved=true;
-    const box=$('marquee');if(box){const l=Math.min(marquee.x0,marquee.x1),t=Math.min(marquee.y0,marquee.y1),w=Math.abs(marquee.x1-marquee.x0),h=Math.abs(marquee.y1-marquee.y0);
-      box.style.display='block';box.style.left=l+'px';box.style.top=t+'px';box.style.width=w+'px';box.style.height=h+'px'}
+  if(marquee){
+    const p=tlXY(e);
+    marquee.x1=p.x;marquee.y1=p.y;
+    if(Math.abs(marquee.x1-marquee.x0)>3||Math.abs(marquee.y1-marquee.y0)>3){
+      mqMoved=true;
+      const box=$('marquee');if(box){const l=Math.min(marquee.x0,marquee.x1),t=Math.min(marquee.y0,marquee.y1),w=Math.abs(marquee.x1-marquee.x0),h=Math.abs(marquee.y1-marquee.y0);
+        box.style.display='block';box.style.left=l+'px';box.style.top=t+'px';box.style.width=w+'px';box.style.height=h+'px'}
+    }
+    return;
   }
+  if(scr)scrubTo(px2t(e));
 };
 $('tl').onpointerup=e=>{
   if(marquee){
@@ -514,10 +524,8 @@ $('tl').onpointerup=e=>{
       hitT.forEach(i=>{if(!selTs.includes(i))selTs.push(i);selT=i});
       marquee=null;mqMoved=false;render();sync();return;
     }
-    /* click without drag = scrub + clear multi */
     marquee=null;mqMoved=false;
     scrubTo(px2t(e));
-    if(!e.ctrlKey&&!e.metaKey){clearMulti();selV=-1;selA=-1;selO=-1;selT=-1;render();sync()}
     return;
   }
   scr=false;
