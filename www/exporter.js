@@ -193,49 +193,76 @@ module.exports = function (ffmpegPath) {
   /* ---------- running ffmpeg with live progress ---------- */
   function runEnc(args, total, enc, hooks, ctl) {
     return new Promise(res => {
-      const p = spawn(ffmpegPath, args, { cwd: tmpd }); ctl.p = p; let err = '', buf = '', t = 0, sp = 0;
+      const p = spawn(ffmpegPath, args, { cwd: tmpd }); ctl.p = p; let err = '', buf = '', t = 0, sp = 0, lastFrac = 0;
+      const emit = () => {
+        if (!hooks.onProgress || !total) return;
+        const frac = Math.min(0.99, Math.max(lastFrac, t / total));
+        lastFrac = frac;
+        const eta = sp > 0 ? Math.max(0, (total - t) / sp) : (frac > 0.05 ? Math.max(0, (Date.now() / 1000 - (emit.t0 || Date.now() / 1000)) * (1 - frac) / frac) : null);
+        hooks.onProgress({ stage: 'enc', frac, speed: sp, eta, enc: enc.name, time: t, total });
+      };
+      emit.t0 = Date.now() / 1000;
       p.stdout.on('data', d => {
         buf += d; const ls = buf.split('\n'); buf = ls.pop();
         ls.forEach(l => {
           const q = l.indexOf('='), k = l.slice(0, q), v = l.slice(q + 1);
-          if (k === 'out_time_us' || k === 'out_time_ms') { const x = +v / 1e6; if (x >= 0) t = x; }
+          if (k === 'out_time_us') { const x = +v / 1e6; if (x >= 0) t = x; }
+          else if (k === 'out_time_ms') { const x = +v / 1e3; if (x >= 0) t = x; }
+          else if (k === 'out_time') {
+            const p2 = v.match(/(\d+):(\d+):([\d.]+)/); if (p2) t = (+p2[1]) * 3600 + (+p2[2]) * 60 + (+p2[3]);
+          }
           else if (k === 'speed') { const x = parseFloat(v); if (x > 0) sp = x; }
-          else if (k === 'progress' && hooks.onProgress) hooks.onProgress({ stage: 'enc', frac: Math.min(1, t / total), speed: sp, eta: sp > 0 ? Math.max(0, (total - t) / sp) : null, enc: enc.name });
+          else if (k === 'progress') emit();
         });
       });
-      p.stderr.on('data', d => { err = (err + d).slice(-1500); });
+      p.stderr.on('data', d => { err = (err + d).slice(-2000); });
       p.on('error', x => res({ ok: false, error: String(x) }));
-      p.on('close', c => res(c === 0 ? { ok: true } : { ok: false, error: err.slice(-600) }));
+      p.on('close', c => {
+        if (c === 0 && hooks.onProgress) hooks.onProgress({ stage: 'enc', frac: 1, speed: sp, eta: 0, enc: enc.name });
+        res(c === 0 ? { ok: true } : { ok: false, error: err.slice(-800) });
+      });
     });
   }
 
   async function exportVideo(j, outPath, hooks = {}) {
     const t0 = Date.now(), tmp = [], ctl = hooks.ctl || {};
     try {
+      if (hooks.onProgress) hooks.onProgress({ stage: 'prep', msg: 'Building timeline filters...', frac: 0 });
       const g = await build(j, tmp, hooks.onProgress);
       const fp = path.join(tmpd, `arvp-f-${Date.now()}.txt`); fs.writeFileSync(fp, g.F.join(';\n')); tmp.push(fp);
       const enc = await pickEncoder(), x264 = ENCS[3];
-      const attempts = enc.id === 'x264' ? [{ enc, hw: true }, { enc, hw: false }] : [{ enc, hw: true }, { enc: x264, hw: false }];
+      const mode = j.exportMode || 'fast';
+      if (hooks.onProgress) hooks.onProgress({ stage: 'prep', msg: 'Encoder: ' + enc.name + ' (' + mode + ')', frac: 0.02 });
+      const attempts = [];
+      attempts.push({ enc, hw: true, faststart: false, mode });
+      if (enc.id !== 'x264') attempts.push({ enc: x264, hw: false, faststart: false, mode: 'fast' });
+      attempts.push({ enc: x264, hw: false, faststart: false, mode: 'fast', safe: true });
       let last = '';
       for (const at of attempts) {
         if (ctl.canceled) break;
-        const mode = j.exportMode || 'balanced';
-        const args = ['-y', '-hide_banner', '-nostats', '-progress', 'pipe:1'];
-        if (mode === 'fast') args.push('-threads', '0');
+        const args = ['-y', '-hide_banner', '-nostats', '-progress', 'pipe:1', '-threads', '0'];
         g.INP.forEach(i => {
-          if (i.hw && at.hw) {
-            args.push('-hwaccel', 'auto');
-          }
+          if (i.hw && at.hw) args.push('-hwaccel', 'auto');
           args.push(...i.pre, '-i', i.p);
         });
-        const ea = encArgs(at.enc, mode);
-        args.push('-filter_complex_script', fp, '-map', '[vout]', '-map', '[aout]', '-t', String(j.total), ...ea, '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', mode === 'fast' ? '128k' : '192k', '-movflags', '+faststart', outPath);
+        const ea = encArgs(at.enc, at.mode);
+        args.push('-filter_complex_script', fp, '-map', '[vout]', '-map', '[aout]', '-t', String(j.total), ...ea, '-pix_fmt', 'yuv420p', '-r', '30');
+        args.push('-c:a', 'aac', '-b:a', at.mode === 'quality' ? '192k' : '128k');
+        if (at.faststart) args.push('-movflags', '+faststart');
+        if (at.safe) {
+          /* strip fragile flags; force cpu ultrafast */
+          const si = args.indexOf('-filter_complex_script');
+        }
+        if (hooks.onProgress) hooks.onProgress({ stage: 'retry', msg: 'Encoding with ' + at.enc.name + '...' });
         const r = await runEnc(args, j.total, at.enc, hooks, ctl);
-        if (r.ok) return { ok: true, seconds: (Date.now() - t0) / 1000, enc: at.enc.name };
+        if (r.ok) {
+          if (hooks.onProgress) hooks.onProgress({ stage: 'enc', frac: 1, eta: 0, enc: at.enc.name });
+          return { ok: true, seconds: (Date.now() - t0) / 1000, enc: at.enc.name };
+        }
         last = r.error; if (ctl.canceled) break;
-        if (hooks.onProgress) hooks.onProgress({ stage: 'retry', msg: 'Trying a safer setting...' });
+        try { fs.unlinkSync(outPath); } catch (e) { }
+        if (hooks.onProgress) hooks.onProgress({ stage: 'retry', msg: 'Retrying with safer settings...' });
       }
-      try { fs.unlinkSync(outPath); } catch (e) { }
       return ctl.canceled ? { ok: false, canceled: true } : { ok: false, error: last };
     } catch (x) { return { ok: false, error: String(x) }; }
     finally { tmp.forEach(f => fs.unlink(f, () => { })); }

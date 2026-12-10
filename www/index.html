@@ -239,7 +239,7 @@ details{border-bottom:1px solid var(--bd)}summary{padding:10px 12px;font-weight:
 <div id="toast"></div><div id="cm" hidden></div><div id="xp" hidden><div class="xc"><h3 id="xpt">Exporting</h3><div id="xbar"><i></i></div><p id="xpm"></p><button id="xpc">Cancel export</button></div></div><div class="app">
 <header class="hd"><b class="brand">AR <i>Video Pro</i></b><div class="sp"></div><button id="un">&#8630; Undo</button><button id="re">&#8631; Redo</button><button id="sv">Save</button><label class="btn">Open<input id="op" type="file" multiple accept=".arvp,video/*,audio/*,image/*" hidden></label>
 <select id="ra"><option value="1920x1080">16:9 YouTube</option><option value="1080x1920">9:16 Reels / Shorts</option><option value="1080x1080">1:1 Square</option><option value="1080x1350">4:5 Feed</option><option value="1440x1080">4:3</option></select>
-<div class="export-mode"><button type="button" data-em="fast">Fast</button><button type="button" data-em="balanced" class="on">Balanced</button><button type="button" data-em="quality">Quality</button></div>
+<div class="export-mode"><button type="button" data-em="fast" class="on">Fast</button><button type="button" data-em="balanced">Balanced</button><button type="button" data-em="quality">Quality</button></div>
 <button id="ex" class="pri">Export MP4</button></header>
 <section class="pv"><div class="stage"><div class="cw"><canvas id="cv" width="1920" height="1080"></canvas><canvas id="ov" width="1920" height="1080"></canvas></div></div>
 <div class="row"><button id="pl" class="pri">Play</button><button id="cmp" title="Before / After comparison">Compare</button><span id="tm">0:00 / 0:00</span><button id="sp">Split</button><button id="hook" title="Create a 5–8s attention hook from the selected clip">Hook</button><button id="del">Delete</button><button id="kfa" title="Add a keyframe at the red pointer (K)">&#9670; Keyframe</button><button id="snp" class="on" title="Clips snap to other clip ends, starts and the red pointer, with a guide line">Snap: On</button><button id="av">+ Video track</button><button id="aa">+ Audio track</button><button id="vo">Voice over</button>
@@ -283,7 +283,7 @@ const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const PR={Original:{},Desaturated:{sat:72,ct:108},'Muted matte':{sat:78,ct:92,fade:35,shd:20},HDR:{hdr:70,sat:105},'HDR strong':{hdr:100,ct:105},Cinematic:{ct:120,sat:85,br:95,warm:20,hue:-8,vig:30},Moody:{ct:125,sat:70,br:88,shd:-25,vig:45},'Bright and airy':{br:112,sat:95,hl:-25,shd:30,fade:15},Film:{ct:110,sat:88,warm:25,fade:25,vig:20},Vintage:{ct:90,sat:70,br:105,warm:60,fade:20},'Black and white':{sat:0,ct:115},Noir:{sat:0,ct:140,br:92,vig:50},Vivid:{sat:160,ct:110},Cool:{hue:15,sat:95},Warm:{warm:45,sat:110},Drama:{ct:145,sat:90,br:90,hl:-20},Sunset:{warm:55,sat:130,hue:-10,br:105},'Nature Vibrance':{sat:145,ct:108,br:102,hl:-15,shd:12,warm:8},'Teal & Orange':{ct:118,sat:115,hue:-12,warm:35,hl:-10,shd:8},'Bleach Bypass':{ct:140,sat:45,br:95,hl:-30,fade:10},Blockbuster:{ct:130,sat:95,br:92,warm:25,hue:-6,vig:25,hl:-15},'Soft Glow':{br:108,ct:95,sat:105,hl:-20,fade:18,sharp:15},'Cold Steel':{ct:125,sat:80,hue:18,br:96,shd:-15,vig:20},Golden:{warm:70,sat:120,br:105,ct:110,hl:-10},'Matte Film':{ct:105,sat:82,fade:40,shd:25,warm:15,vig:15}};
 const AP={Natural:{bs:0,tb:0,ld:0,en:0,nr:0},'Warm voice':{bs:4,tb:-1,ld:2,en:1,nr:1},'Crystal clear':{bs:-1,tb:5,ld:3,en:1,nr:1},'Cinema bass':{bs:8,tb:2,ld:4,en:0,nr:0},'Max loud':{bs:3,tb:3,ld:10,en:1,nr:1}};
 const LK={br:100,ct:100,sat:100,hue:0,warm:0,shd:0,hl:0,hdr:0,fade:0,vig:0};
-let activePreset='Original',presetIntensity=100,compareMode=false,compareX=0.5,exportMode='balanced';
+let activePreset='Original',presetIntensity=100,compareMode=false,compareX=0.5,exportMode='fast';
 function set360UI(){const c=cur(),on=!!(c&&c.is360);$('is360').checked=on;$('p360').style.display=on?'':'none';if(c){$('yaw').value=c.yaw||0;$('pit').value=c.pitch||0;$('fov').value=c.fov||90;$('yawl').textContent=(c.yaw||0)+'°';$('pitl').textContent=(c.pitch||0)+'°';$('fovl').textContent=(c.fov||90)+'°';$('keep360').checked=!!c.keep360}}
 function draw360View(c,W,H){
   const yaw=((c.yaw||0)*Math.PI/180),pitch=((c.pitch||0)*Math.PI/180),hfov=((c.fov||90)*Math.PI/180);
@@ -563,7 +563,7 @@ $('tl').onpointerup=e=>{
       marquee=null;mqMoved=false;render();sync();return;
     }
     marquee=null;mqMoved=false;
-    scrubTo(px2t(e));
+    /* do not move red pointer when clicking tracks — only ruler moves it */
     if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey){clearMulti();selV=-1;selA=-1;selO=-1;selT=-1;render();sync()}
     return;
   }
@@ -827,7 +827,7 @@ function xpShow(t,m){xBusy=true;$('xpt').textContent=t;$('xpm').textContent=m||'
 function xpHide(){xBusy=false;$('xp').hidden=true}
 const mmss=s=>s<60?Math.max(1,Math.round(s))+' s':Math.floor(s/60)+' min '+Math.round(s%60)+' s';
 function xpP(f,extra){if(!xBusy)return;$('xbar').firstChild.style.width=Math.round(f*100)+'%';$('xpt').textContent='Exporting '+Math.round(f*100)+'%';if(extra!==undefined)$('xpm').textContent=extra}
-function xpUpdate(p){if(!xBusy)return;if(p.stage=='stab'){$('xpt').textContent='Analysing camera shake';$('xpm').textContent=p.msg||''}else if(p.stage=='retry'){$('xpm').textContent=p.msg}else if(p.stage=='enc'){xpP(p.frac,(p.speed?p.speed.toFixed(1)+'x faster than real time':'')+(p.eta!=null?'   |   about '+mmss(p.eta)+' left':'')+'   |   '+p.enc)}}
+function xpUpdate(p){if(!xBusy)return;if(p.stage=='stab'){$('xpt').textContent='Analysing camera shake';$('xpm').textContent=p.msg||'';if(p.frac!=null)xpP(p.frac)}else if(p.stage=='prep'){$('xpt').textContent='Preparing export';$('xpm').textContent=p.msg||'Building filters...';if(p.frac!=null)xpP(p.frac)}else if(p.stage=='retry'){$('xpt').textContent='Export';$('xpm').textContent=p.msg||'Retrying...'}else if(p.stage=='enc'){$('xpt').textContent='Encoding '+(p.enc||'');const pct=Math.round((p.frac||0)*100);const parts=[];if(p.speed)parts.push(p.speed.toFixed(1)+'x realtime');if(p.eta!=null)parts.push('~'+mmss(p.eta)+' left');if(p.time!=null&&p.total)parts.push(mmss(p.time)+' / '+mmss(p.total));parts.push(pct+'%');$('xpm').textContent=parts.join('  ·  ');xpP(p.frac||0)}}
 if(isElectron&&window.turjo.onProgress)window.turjo.onProgress(xpUpdate);
 $('xpc').onclick=()=>{if(exporting){exporting=false;pause();if(gain)gain.gain.value=1;if(rec){rec.onstop=null;try{rec.stop()}catch(e){}}xpHide();$('ex').textContent='Export MP4';draw();toast('Export canceled')}else if(isElectron&&window.turjo.cancelExport){$('xpm').textContent='Canceling...';window.turjo.cancelExport()}};
 async function fastExport(){const why=[];if(clips.some(c=>c.kf&&c.kf.some(k=>k.o<100||k.r)))why.push('keyframes with opacity or rotation');if(clips.some(c=>c.text&&c.ak&&c.ak!='none'))why.push('looping text animation');
@@ -845,7 +845,7 @@ const aud=[];for(const a of audio){if(T('A'+(a.tk+1)).m)continue;const p=P(a.el.
 const pick=c=>({p:P(c.src),start:c.start,end:c.end,speed:c.speed,vol:c.vol,...pickfx(c),hue:c.hue,warm:c.warm,x:c.x,y:c.y,s:c.s,o:c.o,r:c.r,tr:c.tr,td:c.td,at:c.at,kf:(c.kf||[]).map(k=>({t:k.t,x:k.x,y:k.y,s:k.s})),is360:!!c.is360,keep360:!!c.keep360,yaw:c.yaw||0,pitch:c.pitch||0,fov:c.fov||90});
 const tot=total(),r=await window.turjo.fastExport({W,H,fit,total:tot,exportMode,clips:clips.map(c=>({...pick(c),mute:T('V1').m})),ovs:ovs.slice().sort((a,b)=>a.tk-b.tk||a.at-b.at).map(o=>({...pick(o),vis:!T('V'+(o.tk+2)).h,mute:T('V'+(o.tk+2)).m})),audio:aud,layers,logo:logoJob,nr:$('nr').checked,en:$('en').checked,bs:+$('bs').value,tb:+$('tb').value,ld:+$('ld').value});
 xpHide();if(r.canceled){toast('Export canceled');return true}
-if(r.error){toast('Fast export failed, trying the exact export...',4000);return false}
+if(r.error){toast('Export issue: '+(r.error||'').toString().slice(0,120)+' — trying alternate method...',5000);return false}
 toast('Export finished in '+mmss(r.seconds)+' ('+(tot/r.seconds).toFixed(1)+'x faster than real time, '+r.enc+')',7000);return true}
 catch(err){xpHide();toast('Fast export failed: '+err.message,4000);return false}}
 const ex0=$('ex').onclick;$('ex').onclick=async()=>{if(xBusy||exporting||!clips.length)return;if(isElectron&&window.turjo.fastExport){if(await fastExport())return}return ex0()};
