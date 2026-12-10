@@ -825,9 +825,43 @@ const pickfx=c=>{const e=effv(c);return{br:e.br,ct:e.ct,sat:e.sat,sharp:e.sharp,
 let xBusy=false;
 function xpShow(t,m){xBusy=true;$('xpt').textContent=t;$('xpm').textContent=m||'';$('xbar').firstChild.style.width='0';$('xp').hidden=false}
 function xpHide(){xBusy=false;$('xp').hidden=true}
-const mmss=s=>s<60?Math.max(1,Math.round(s))+' s':Math.floor(s/60)+' min '+Math.round(s%60)+' s';
-function xpP(f,extra){if(!xBusy)return;$('xbar').firstChild.style.width=Math.round(f*100)+'%';$('xpt').textContent='Exporting '+Math.round(f*100)+'%';if(extra!==undefined)$('xpm').textContent=extra}
-function xpUpdate(p){if(!xBusy)return;if(p.stage=='stab'){$('xpt').textContent='Analysing camera shake';$('xpm').textContent=p.msg||'';if(p.frac!=null)xpP(p.frac)}else if(p.stage=='prep'){$('xpt').textContent='Preparing export';$('xpm').textContent=p.msg||'Building filters...';if(p.frac!=null)xpP(p.frac)}else if(p.stage=='retry'){$('xpt').textContent='Export';$('xpm').textContent=p.msg||'Retrying...'}else if(p.stage=='enc'){$('xpt').textContent='Encoding '+(p.enc||'');const pct=Math.round((p.frac||0)*100);const parts=[];if(p.speed)parts.push(p.speed.toFixed(1)+'x realtime');if(p.eta!=null)parts.push('~'+mmss(p.eta)+' left');if(p.time!=null&&p.total)parts.push(mmss(p.time)+' / '+mmss(p.total));parts.push(pct+'%');$('xpm').textContent=parts.join('  ·  ');xpP(p.frac||0)}}
+const mmss=s=>{s=Math.max(0,+s||0);const m=Math.floor(s/60),sec=Math.floor(s%60),ds=Math.floor((s%1)*10);if(m<=0)return sec+'.'+ds+'s';return m+':'+String(sec).padStart(2,'0')};
+function xpP(f,extra){if(!xBusy)return;const pct=Math.min(100,Math.max(0,Math.round((f||0)*1000)/10));$('xbar').firstChild.style.width=Math.min(100,Math.max(0,Math.round((f||0)*100)))+'%';$('xpt').textContent='Exporting '+pct+'%';if(extra!==undefined)$('xpm').textContent=extra}
+function xpUpdate(p){
+  if(!xBusy)return;
+  if(p.stage=='stab'){
+    $('xpt').textContent='Analysing camera shake';
+    $('xpm').textContent=p.msg||'Please wait…';
+    if(p.frac!=null)xpP(Math.min(1,p.frac));
+    return;
+  }
+  if(p.stage=='prep'){
+    $('xpt').textContent='Preparing export';
+    $('xpm').textContent=p.msg||'Building timeline…';
+    if(p.frac!=null)xpP(Math.min(1,p.frac));
+    return;
+  }
+  if(p.stage=='retry'){
+    $('xpt').textContent='Export';
+    $('xpm').textContent=p.msg||'Trying next encoder…';
+    return;
+  }
+  if(p.stage=='enc'){
+    const pct=Math.min(100,Math.max(0,Math.round((p.frac||0)*1000)/10));
+    const bar=Math.min(100,Math.max(0,Math.round((p.frac||0)*100)));
+    $('xbar').firstChild.style.width=bar+'%';
+    $('xpt').textContent='Exporting '+pct.toFixed(pct%1?1:0)+'%';
+    const bits=[];
+    if(p.enc)bits.push(p.enc);
+    if(p.speed>0)bits.push(p.speed.toFixed(2)+'× realtime');
+    if(p.time!=null&&p.total!=null)bits.push(mmss(p.time)+' / '+mmss(p.total)+' video');
+    if(p.eta!=null)bits.push('~'+mmss(p.eta)+' left');
+    else if((p.frac||0)<0.02)bits.push('estimating…');
+    if(p.elapsed!=null)bits.push('elapsed '+mmss(p.elapsed));
+    $('xpm').textContent=bits.join('   ·   ');
+  }
+}
+
 if(isElectron&&window.turjo.onProgress)window.turjo.onProgress(xpUpdate);
 $('xpc').onclick=()=>{if(exporting){exporting=false;pause();if(gain)gain.gain.value=1;if(rec){rec.onstop=null;try{rec.stop()}catch(e){}}xpHide();$('ex').textContent='Export MP4';draw();toast('Export canceled')}else if(isElectron&&window.turjo.cancelExport){$('xpm').textContent='Canceling...';window.turjo.cancelExport()}};
 async function fastExport(){const why=[];if(clips.some(c=>c.kf&&c.kf.some(k=>k.o<100||k.r)))why.push('keyframes with opacity or rotation');if(clips.some(c=>c.text&&c.ak&&c.ak!='none'))why.push('looping text animation');
@@ -846,7 +880,7 @@ const pick=c=>({p:P(c.src),start:c.start,end:c.end,speed:c.speed,vol:c.vol,...pi
 const tot=total(),r=await window.turjo.fastExport({W,H,fit,total:tot,exportMode,clips:clips.map(c=>({...pick(c),mute:T('V1').m})),ovs:ovs.slice().sort((a,b)=>a.tk-b.tk||a.at-b.at).map(o=>({...pick(o),vis:!T('V'+(o.tk+2)).h,mute:T('V'+(o.tk+2)).m})),audio:aud,layers,logo:logoJob,nr:$('nr').checked,en:$('en').checked,bs:+$('bs').value,tb:+$('tb').value,ld:+$('ld').value});
 xpHide();if(r.canceled){toast('Export canceled');return true}
 if(r.error){toast('Export issue: '+(r.error||'').toString().slice(0,120)+' — trying alternate method...',5000);return false}
-toast('Export finished in '+mmss(r.seconds)+' ('+(tot/r.seconds).toFixed(1)+'x faster than real time, '+r.enc+')',7000);return true}
+const ratio=r.seconds>0?(tot/r.seconds):0;toast('Export done in '+mmss(r.seconds)+'  ·  '+ratio.toFixed(2)+'× realtime  ·  '+r.enc,8000);return true}
 catch(err){xpHide();toast('Fast export failed: '+err.message,4000);return false}}
 const ex0=$('ex').onclick;$('ex').onclick=async()=>{if(xBusy||exporting||!clips.length)return;if(isElectron&&window.turjo.fastExport){if(await fastExport())return}return ex0()};
 /* history, projects, waveforms, helpers */

@@ -25,21 +25,21 @@ module.exports = function (ffmpegPath) {
   /* ---------- encoders ---------- */
   const ENCS = [
     { id: 'nvenc', codec: 'h264_nvenc', name: 'GPU (NVIDIA)',
-      fast: ['-c:v', 'h264_nvenc', '-preset', 'p1', '-rc', 'vbr', '-cq', '23', '-b:v', '0', '-maxrate', '50M', '-bufsize', '100M', '-bf', '0'],
-      balanced: ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', '20', '-b:v', '0', '-maxrate', '40M', '-bufsize', '80M'],
-      quality: ['-c:v', 'h264_nvenc', '-preset', 'p6', '-rc', 'vbr', '-cq', '18', '-b:v', '0', '-maxrate', '35M', '-bufsize', '70M'] },
+      fast: ['-c:v', 'h264_nvenc', '-preset', 'p1', '-tune', 'll', '-rc', 'vbr', '-cq', '28', '-b:v', '0', '-maxrate', '25M', '-bufsize', '50M', '-bf', '0', '-g', '60', '-spatial_aq', '0', '-temporal_aq', '0', '-rc-lookahead', '0'],
+      balanced: ['-c:v', 'h264_nvenc', '-preset', 'p3', '-rc', 'vbr', '-cq', '22', '-b:v', '0', '-maxrate', '35M', '-bufsize', '70M', '-bf', '0', '-g', '48'],
+      quality: ['-c:v', 'h264_nvenc', '-preset', 'p5', '-rc', 'vbr', '-cq', '19', '-b:v', '0', '-maxrate', '40M', '-bufsize', '80M', '-g', '48'] },
     { id: 'qsv', codec: 'h264_qsv', name: 'GPU (Intel)',
-      fast: ['-c:v', 'h264_qsv', '-preset', 'veryfast', '-global_quality', '24', '-look_ahead', '0'],
-      balanced: ['-c:v', 'h264_qsv', '-preset', 'faster', '-global_quality', '21'],
-      quality: ['-c:v', 'h264_qsv', '-preset', 'medium', '-global_quality', '19'] },
+      fast: ['-c:v', 'h264_qsv', '-preset', 'veryfast', '-global_quality', '28', '-look_ahead', '0', '-bf', '0', '-g', '60'],
+      balanced: ['-c:v', 'h264_qsv', '-preset', 'faster', '-global_quality', '22', '-g', '48'],
+      quality: ['-c:v', 'h264_qsv', '-preset', 'medium', '-global_quality', '20', '-g', '48'] },
     { id: 'amf', codec: 'h264_amf', name: 'GPU (AMD)',
-      fast: ['-c:v', 'h264_amf', '-quality', 'speed', '-rc', 'cqp', '-qp_i', '24', '-qp_p', '26', '-qp_b', '26'],
-      balanced: ['-c:v', 'h264_amf', '-quality', 'balanced', '-rc', 'cqp', '-qp_i', '20', '-qp_p', '22', '-qp_b', '22'],
-      quality: ['-c:v', 'h264_amf', '-quality', 'quality', '-rc', 'cqp', '-qp_i', '18', '-qp_p', '20', '-qp_b', '20'] },
+      fast: ['-c:v', 'h264_amf', '-quality', 'speed', '-rc', 'cqp', '-qp_i', '28', '-qp_p', '28', '-qp_b', '28', '-bf_delta_qp', '0', '-g', '60'],
+      balanced: ['-c:v', 'h264_amf', '-quality', 'balanced', '-rc', 'cqp', '-qp_i', '22', '-qp_p', '24', '-qp_b', '24', '-g', '48'],
+      quality: ['-c:v', 'h264_amf', '-quality', 'quality', '-rc', 'cqp', '-qp_i', '19', '-qp_p', '21', '-qp_b', '21', '-g', '48'] },
     { id: 'x264', codec: 'libx264', name: 'CPU',
-      fast: ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23', '-tune', 'fastdecode'],
-      balanced: ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20'],
-      quality: ['-c:v', 'libx264', '-preset', 'fast', '-crf', '18'] }
+      fast: ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '26', '-tune', 'zerolatency', '-g', '60', '-bf', '0', '-refs', '1', '-subq', '0', '-me_method', 'dia', '-trellis', '0', '-aq-mode', '0'],
+      balanced: ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-g', '48', '-bf', '0'],
+      quality: ['-c:v', 'libx264', '-preset', 'fast', '-crf', '19', '-g', '48'] }
   ];
   function encArgs(en, mode) {
     const m = mode || 'balanced';
@@ -70,9 +70,14 @@ module.exports = function (ffmpegPath) {
     if (c.vig) a.push(`vignette=a=${(Math.PI / 2 * (1 - c.vig / 100 * .85)).toFixed(3)}`);
     return a;
   };
+  function scaleFilter(w, h, mode, extra) {
+    const fast = mode === 'fast';
+    const flags = fast ? ':flags=fast_bilinear' : '';
+    return `scale=${w}:${h}${flags}${extra || ''}`;
+  }
   function vfx(pr, c, W, H, fit) {
     const k = (fit === 'fit' ? Math.min : Math.max)(W / pr.w, H / pr.h) * c.s, tw = Math.max(2, Math.round(pr.w * k / 2) * 2), th = Math.max(2, Math.round(pr.h * k / 2) * 2);
-    return [`scale=${tw}:${th}`, ...grade(c)].join(',') + (c.r ? `,format=rgba,rotate=${(c.r * Math.PI / 180).toFixed(4)}:ow='hypot(iw,ih)':oh=ow:c=none` : '')
+    return [scaleFilter(tw, th, 'fast'), ...grade(c)].join(',') + (c.r ? `,format=rgba,rotate=${(c.r * Math.PI / 180).toFixed(4)}:ow='hypot(iw,ih)':oh=ow:c=none` : '')
       + (c.o < 100 ? `,format=rgba,colorchannelmixer=aa=${(c.o / 100).toFixed(3)}` : '');
   }
   const pos = (c, W, H) => `x=(main_w-overlay_w)/2+(${(c.x * W).toFixed(1)}):y=(main_h-overlay_h)/2+(${(c.y * H).toFixed(1)})`;
@@ -106,7 +111,7 @@ module.exports = function (ffmpegPath) {
     const C = j.clips, durs = C.map(c => (c.end - c.start) / c.speed);
     for (let i = 0; i < C.length; i++) {
       const c = C[i], pr = await probe(c.p), len = c.end - c.start, d = durs[i].toFixed(3), ix = add(c.p, ['-ss', c.start, '-t', len], true);
-      const pre = `setpts=(PTS-STARTPTS)/${c.speed},fps=30,`;
+      const pre = j.exportMode === 'fast' ? `setpts=(PTS-STARTPTS)/${c.speed},` : `setpts=(PTS-STARTPTS)/${c.speed},fps=30,`;
       if (c.stab && stage) stage({ stage: 'stab', msg: `Clip ${i + 1} of ${C.length}` });
       const st = await stabChain(c, pre, len, i, tmp);
       /* 360°: convert equirectangular to flat view from yaw/pitch/fov */
@@ -118,8 +123,9 @@ module.exports = function (ffmpegPath) {
       const base = `[${ix}:v]${pre}${st}${v360f}`, grd = grade(c), kf = c.kf && c.kf.length ? c.kf : null;
       const ident = c.s === 1 && !c.x && !c.y && (c.o ?? 100) >= 100 && !c.r && !(c.is360 && !c.keep360);
       if (!kf && ident) {
-        const sc = j.fit === 'fit' ? `scale=${W}:${H}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:black`
-          : `scale=${W}:${H}:force_original_aspect_ratio=increase:force_divisible_by=2,crop=${W}:${H}`;
+        const fl = (j.exportMode === 'fast') ? ':flags=fast_bilinear' : '';
+        const sc = j.fit === 'fit' ? `scale=${W}:${H}:force_original_aspect_ratio=decrease:force_divisible_by=2${fl},pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:black`
+          : `scale=${W}:${H}:force_original_aspect_ratio=increase:force_divisible_by=2${fl},crop=${W}:${H}`;
         F.push(`${base}${[sc, ...grd, 'setsar=1', 'format=yuv420p'].join(',')}[c${i}]`);
       } else if (!kf && c.is360 && !c.keep360) {
         /* already sized by v360 */
@@ -193,33 +199,67 @@ module.exports = function (ffmpegPath) {
   /* ---------- running ffmpeg with live progress ---------- */
   function runEnc(args, total, enc, hooks, ctl) {
     return new Promise(res => {
-      const p = spawn(ffmpegPath, args, { cwd: tmpd }); ctl.p = p; let err = '', buf = '', t = 0, sp = 0, lastFrac = 0;
-      const emit = () => {
-        if (!hooks.onProgress || !total) return;
-        const frac = Math.min(0.99, Math.max(lastFrac, t / total));
+      const p = spawn(ffmpegPath, args, { cwd: tmpd });
+      ctl.p = p;
+      let err = '', buf = '', t = 0, sp = 0, lastFrac = 0;
+      const t0 = Date.now();
+      let emaSp = 0;
+      const emit = (forceFrac) => {
+        if (!hooks.onProgress) return;
+        const elapsed = (Date.now() - t0) / 1000;
+        let frac = forceFrac != null ? forceFrac : (total > 0 ? t / total : 0);
+        if (frac < lastFrac) frac = lastFrac;
+        if (frac > 0.999 && forceFrac == null) frac = 0.999;
         lastFrac = frac;
-        const eta = sp > 0 ? Math.max(0, (total - t) / sp) : (frac > 0.05 ? Math.max(0, (Date.now() / 1000 - (emit.t0 || Date.now() / 1000)) * (1 - frac) / frac) : null);
-        hooks.onProgress({ stage: 'enc', frac, speed: sp, eta, enc: enc.name, time: t, total });
+        // Prefer ffmpeg speed; fall back to wall-clock estimate
+        let speed = sp;
+        if (!(speed > 0) && elapsed > 0.4 && t > 0.2) speed = t / elapsed;
+        if (speed > 0) emaSp = emaSp > 0 ? (emaSp * 0.7 + speed * 0.3) : speed;
+        const useSp = emaSp > 0 ? emaSp : speed;
+        let eta = null;
+        if (useSp > 0 && total > 0) eta = Math.max(0, (total - t) / useSp);
+        else if (frac > 0.03 && elapsed > 0.5) eta = Math.max(0, elapsed * (1 - frac) / frac);
+        hooks.onProgress({
+          stage: 'enc',
+          frac,
+          speed: useSp || 0,
+          eta,
+          enc: enc.name,
+          time: t,
+          total,
+          elapsed
+        });
       };
-      emit.t0 = Date.now() / 1000;
       p.stdout.on('data', d => {
-        buf += d; const ls = buf.split('\n'); buf = ls.pop();
+        buf += d;
+        const ls = buf.split('\n');
+        buf = ls.pop();
         ls.forEach(l => {
-          const q = l.indexOf('='), k = l.slice(0, q), v = l.slice(q + 1);
-          if (k === 'out_time_us') { const x = +v / 1e6; if (x >= 0) t = x; }
-          else if (k === 'out_time_ms') { const x = +v / 1e3; if (x >= 0) t = x; }
-          else if (k === 'out_time') {
-            const p2 = v.match(/(\d+):(\d+):([\d.]+)/); if (p2) t = (+p2[1]) * 3600 + (+p2[2]) * 60 + (+p2[3]);
+          const q = l.indexOf('=');
+          if (q < 0) return;
+          const k = l.slice(0, q), v = l.slice(q + 1);
+          if (k === 'out_time_us') {
+            const x = +v / 1e6;
+            if (x >= 0) t = x;
+          } else if (k === 'out_time_ms') {
+            const x = +v / 1e3;
+            if (x >= 0) t = x;
+          } else if (k === 'out_time') {
+            const m = v.match(/(\d+):(\d+):([\d.]+)/);
+            if (m) t = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]);
+          } else if (k === 'speed') {
+            const x = parseFloat(v);
+            if (x > 0) sp = x;
+          } else if (k === 'progress') {
+            emit();
           }
-          else if (k === 'speed') { const x = parseFloat(v); if (x > 0) sp = x; }
-          else if (k === 'progress') emit();
         });
       });
-      p.stderr.on('data', d => { err = (err + d).slice(-2000); });
+      p.stderr.on('data', d => { err = (err + d).slice(-2500); });
       p.on('error', x => res({ ok: false, error: String(x) }));
       p.on('close', c => {
-        if (c === 0 && hooks.onProgress) hooks.onProgress({ stage: 'enc', frac: 1, speed: sp, eta: 0, enc: enc.name });
-        res(c === 0 ? { ok: true } : { ok: false, error: err.slice(-800) });
+        if (c === 0) emit(1);
+        res(c === 0 ? { ok: true } : { ok: false, error: err.slice(-900) });
       });
     });
   }
@@ -240,14 +280,16 @@ module.exports = function (ffmpegPath) {
       let last = '';
       for (const at of attempts) {
         if (ctl.canceled) break;
-        const args = ['-y', '-hide_banner', '-nostats', '-progress', 'pipe:1', '-threads', '0'];
+        const args = ['-y', '-hide_banner', '-nostats', '-progress', 'pipe:1', '-threads', '0', '-filter_threads', '0', '-filter_complex_threads', String(Math.max(1, os.cpus().length))];
         g.INP.forEach(i => {
           if (i.hw && at.hw) args.push('-hwaccel', 'auto');
-          args.push(...i.pre, '-i', i.p);
+          // slightly larger demuxer probe helps some files
+          args.push('-fflags', '+genpts', ...i.pre, '-i', i.p);
         });
         const ea = encArgs(at.enc, at.mode);
-        args.push('-filter_complex_script', fp, '-map', '[vout]', '-map', '[aout]', '-t', String(j.total), ...ea, '-pix_fmt', 'yuv420p', '-r', '30');
-        args.push('-c:a', 'aac', '-b:a', at.mode === 'quality' ? '192k' : '128k');
+        args.push('-filter_complex_script', fp, '-map', '[vout]', '-map', '[aout]', '-t', String(Math.max(0.1, j.total)), ...ea);
+        args.push('-pix_fmt', 'yuv420p', '-r', '30', '-fps_mode', 'cfr');
+        args.push('-c:a', 'aac', '-b:a', at.mode === 'quality' ? '192k' : '96k', '-ac', '2', '-ar', '44100');
         if (at.faststart) args.push('-movflags', '+faststart');
         if (at.safe) {
           /* strip fragile flags; force cpu ultrafast */
