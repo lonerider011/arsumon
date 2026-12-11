@@ -111,7 +111,7 @@ module.exports = function (ffmpegPath) {
     const C = j.clips, durs = C.map(c => (c.end - c.start) / c.speed);
     for (let i = 0; i < C.length; i++) {
       const c = C[i], pr = await probe(c.p), len = c.end - c.start, d = durs[i].toFixed(3), ix = add(c.p, ['-ss', c.start, '-t', len], true);
-      const pre = j.exportMode === 'fast' ? `setpts=(PTS-STARTPTS)/${c.speed},` : `setpts=(PTS-STARTPTS)/${c.speed},fps=30,`;
+      const pre = `setpts=(PTS-STARTPTS)/${c.speed},fps=30,`; /* fps=30 always: xfade/overlay need a constant frame rate */
       if (c.stab && stage) stage({ stage: 'stab', msg: `Clip ${i + 1} of ${C.length}` });
       const st = await stabChain(c, pre, len, i, tmp);
       /* 360°: convert equirectangular to flat view from yaw/pitch/fov */
@@ -269,6 +269,7 @@ module.exports = function (ffmpegPath) {
     try {
       if (hooks.onProgress) hooks.onProgress({ stage: 'prep', msg: 'Building timeline filters...', frac: 0 });
       const g = await build(j, tmp, hooks.onProgress);
+      if (ctl.canceled) return { ok: false, canceled: true };
       const fp = path.join(tmpd, `arvp-f-${Date.now()}.txt`); fs.writeFileSync(fp, g.F.join(';\n')); tmp.push(fp);
       const enc = await pickEncoder(), x264 = ENCS[3];
       const mode = j.exportMode || 'fast';
@@ -276,13 +277,14 @@ module.exports = function (ffmpegPath) {
       const attempts = [];
       attempts.push({ enc, hw: true, faststart: false, mode });
       if (enc.id !== 'x264') attempts.push({ enc: x264, hw: false, faststart: false, mode: 'fast' });
-      attempts.push({ enc: x264, hw: false, faststart: false, mode: 'fast', safe: true });
+      attempts.push({ enc: x264, hw: false, faststart: false, mode: 'balanced', safe: true });
       let last = '';
       for (const at of attempts) {
         if (ctl.canceled) break;
-        const args = ['-y', '-hide_banner', '-nostats', '-progress', 'pipe:1', '-threads', '0', '-filter_threads', '0', '-filter_complex_threads', String(Math.max(1, os.cpus().length))];
+        const args = ['-y', '-hide_banner', '-nostats', '-progress', 'pipe:1'];
+        if (!at.safe) args.push('-threads', '0', '-filter_threads', '0', '-filter_complex_threads', String(Math.max(1, os.cpus().length)));
         g.INP.forEach(i => {
-          if (i.hw && at.hw) args.push('-hwaccel', 'auto');
+          if (i.hw && at.hw && !at.safe) args.push('-hwaccel', 'auto');
           // slightly larger demuxer probe helps some files
           args.push('-fflags', '+genpts', ...i.pre, '-i', i.p);
         });
@@ -291,10 +293,7 @@ module.exports = function (ffmpegPath) {
         args.push('-pix_fmt', 'yuv420p', '-r', '30', '-fps_mode', 'cfr');
         args.push('-c:a', 'aac', '-b:a', at.mode === 'quality' ? '192k' : '96k', '-ac', '2', '-ar', '44100');
         if (at.faststart) args.push('-movflags', '+faststart');
-        if (at.safe) {
-          /* strip fragile flags; force cpu ultrafast */
-          const si = args.indexOf('-filter_complex_script');
-        }
+        args.push(outPath); /* FIX: the output file was never given to ffmpeg */
         if (hooks.onProgress) hooks.onProgress({ stage: 'retry', msg: 'Encoding with ' + at.enc.name + '...' });
         const r = await runEnc(args, j.total, at.enc, hooks, ctl);
         if (r.ok) {
@@ -305,6 +304,7 @@ module.exports = function (ffmpegPath) {
         try { fs.unlinkSync(outPath); } catch (e) { }
         if (hooks.onProgress) hooks.onProgress({ stage: 'retry', msg: 'Retrying with safer settings...' });
       }
+      try { fs.unlinkSync(outPath); } catch (e) { }
       return ctl.canceled ? { ok: false, canceled: true } : { ok: false, error: last };
     } catch (x) { return { ok: false, error: String(x) }; }
     finally { tmp.forEach(f => fs.unlink(f, () => { })); }

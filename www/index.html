@@ -661,10 +661,10 @@ $('ex').onclick=async()=>{if(!clips.length||exporting)return;await Promise.all(c
 const st=new MediaStream([...cv.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
 rec=new MediaRecorder(st,{mimeType:mt||undefined,videoBitsPerSecond:16e6,audioBitsPerSecond:192e3});chunks=[];
 rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>save(new Blob(chunks,{type:rec.mimeType||'video/webm'}));
-xpShow('Exporting (real time)','This export plays the video once, so it takes about as long as the video. The PC app normally exports much faster.');exporting=true;gain.gain.value=0;rec.start(1000);tPos=0;$('ex').textContent='Exporting...';play()};
+xpShow('Exporting (real time)','This export plays the video once, so it takes about as long as the video. The PC app normally exports much faster.');exporting=true;gain.gain.value=0;rec.start(1000);tPos=0;$('ex').textContent='Exporting...';play();const _xt=Date.now(),_xi=setInterval(()=>{if(!exporting){clearInterval(_xi);return}const T=total(),f=T>0?Math.min(.99,tPos/T):0;xpP(f,mmss(tPos)+' / '+mmss(T)+' video   ·   ~'+mmss(Math.max(0,T-tPos))+' left   ·   elapsed '+mmss((Date.now()-_xt)/1000))},250)};
 function finish(){exporting=false;gain.gain.value=1;setTimeout(()=>rec.stop(),300)}
 async function save(blob){const ext=blob.type.includes('mp4')?'mp4':'webm',b=$('ex');
-try{if(isElectron){b.textContent='Making MP4...';const r=await window.turjo.saveVideo(await blob.arrayBuffer(),ext);if(!r.ok&&!r.canceled)alert('Could not save: '+r.error)}
+try{if(isElectron){b.textContent='Making MP4...';xpP(.99,'Making MP4...');const r=await window.turjo.saveVideo(await blob.arrayBuffer(),ext);if(r.ok)toast('Saved in Downloads: '+r.name,7000);else alert('Could not save: '+r.error)}
 else if(isCap){b.textContent='Saving...';await saveNative(blob,ext)}
 else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ar-video-pro.'+ext;a.click()}}
 catch(err){alert('Save failed: '+err.message)}
@@ -880,7 +880,7 @@ const pick=c=>({p:P(c.src),start:c.start,end:c.end,speed:c.speed,vol:c.vol,...pi
 const tot=total(),r=await window.turjo.fastExport({W,H,fit,total:tot,exportMode,clips:clips.map(c=>({...pick(c),mute:T('V1').m})),ovs:ovs.slice().sort((a,b)=>a.tk-b.tk||a.at-b.at).map(o=>({...pick(o),vis:!T('V'+(o.tk+2)).h,mute:T('V'+(o.tk+2)).m})),audio:aud,layers,logo:logoJob,nr:$('nr').checked,en:$('en').checked,bs:+$('bs').value,tb:+$('tb').value,ld:+$('ld').value});
 xpHide();if(r.canceled){toast('Export canceled');return true}
 if(r.error){toast('Export issue: '+(r.error||'').toString().slice(0,120)+' — trying alternate method...',5000);return false}
-const ratio=r.seconds>0?(tot/r.seconds):0;toast('Export done in '+mmss(r.seconds)+'  ·  '+ratio.toFixed(2)+'× realtime  ·  '+r.enc,8000);return true}
+const ratio=r.seconds>0?(tot/r.seconds):0;toast('Saved in Downloads: '+(r.name||'')+'  ·  Export done in '+mmss(r.seconds)+'  ·  '+ratio.toFixed(2)+'× realtime  ·  '+r.enc,8000);return true}
 catch(err){xpHide();toast('Fast export failed: '+err.message,4000);return false}}
 const ex0=$('ex').onclick;$('ex').onclick=async()=>{if(xBusy||exporting||!clips.length)return;if(isElectron&&window.turjo.fastExport){if(await fastExport())return}return ex0()};
 /* history, projects, waveforms, helpers */
