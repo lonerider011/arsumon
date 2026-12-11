@@ -492,7 +492,7 @@ txts.forEach((tx,i)=>{
 clips.forEach((c,i)=>{if(!c.text)return;const d=mk('t',startOf(i)*PX,tRow,Math.max(dur(c)*PX,24),(c.text||'').slice(0,24));d.style.opacity=.85;d.title='Text on video: '+(c.text||'');d.onclick=e=>{e.stopPropagation();pause();selectOnlyV(i);render();sync();seek(tPos)}});
 const p=document.createElement('div');p.id='ph';p.innerHTML='<div id="phh"></div>';tl.appendChild(p);const sg=document.createElement('div');sg.id='sg';sg.innerHTML='<span></span>';tl.appendChild(sg);ui();chg()}
 let scr=false,sbusy=false,want=null;
-async function scrubTo(t){want=t;if(sbusy)return;sbusy=true;while(want!==null){const w=want;want=null;await seek(w)}sbusy=false}
+async function scrubTo(t){tPos=t;ui();want=t;if(sbusy)return;sbusy=true;try{while(want!==null){const w=want;want=null;await seek(w)}}catch(err){}finally{sbusy=false;want=null}}
 const px2t=e=>Math.max(0,Math.min(total(),(e.clientX-$('tl').getBoundingClientRect().left)/PX));
 let marquee=null,mqMoved=false;
 function tlXY(e){
@@ -520,7 +520,7 @@ $('tl').onpointerdown=e=>{
   const wantBox=e.shiftKey||e.ctrlKey||e.metaKey||(!onRuler&&!onClip);
   /* Ruler without modifier: scrub playhead */
   if(onRuler&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey){
-    marquee=null;mqMoved=false;scr=true;
+    marquee=null;mqMoved=false;scr=true;e.preventDefault();
     $('tl').setPointerCapture(e.pointerId);
     scrubTo(px2t(e));
     return;
@@ -573,6 +573,7 @@ $('tl').onpointerup=e=>{
   }
   scr=false;
 };
+$('tl').onlostpointercapture=()=>{scr=false};$('tl').onpointercancel=()=>{scr=false};
 $('zm').oninput=e=>{PX=+e.target.value;render()};
 /* inspector */
 Object.keys(PR).forEach(n=>{const b=document.createElement('button');b.className='pc';b.innerHTML='<canvas width="96" height="54"></canvas><span></span>';b.lastChild.textContent=n;b.firstChild.dataset.n=n;b.onclick=()=>applyPreset(n,presetIntensity);$('pr').appendChild(b)});

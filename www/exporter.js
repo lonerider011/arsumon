@@ -62,7 +62,7 @@ module.exports = function (ffmpegPath) {
   const atempo = s => { const a = []; while (s > 2) { a.push('atempo=2'); s /= 2; } while (s < .5) { a.push('atempo=.5'); s *= 2; } a.push('atempo=' + s); return a.join(','); };
   const grade = c => {
     const a = [];
-    if (c.br !== 100 || c.ct !== 100 || c.sat !== 100) a.push(`eq=brightness=${((c.br - 100) / 250).toFixed(3)}:contrast=${(c.ct / 100).toFixed(3)}:saturation=${(c.sat / 100).toFixed(3)}`);
+    if (c.br !== 100 || c.ct !== 100 || c.sat !== 100) a.push(`eq=brightness=${((c.br - 100) / 250).toFixed(3)}:contrast=${(c.ct / 100).toFixed(3)}:saturation=${Math.min(3, Math.max(0, c.sat / 100)).toFixed(3)}`);
     if (c.hue) a.push(`hue=h=${c.hue}`);
     if (c.warm) a.push(`colorchannelmixer=rr=${(1 + c.warm / 400).toFixed(3)}:bb=${(1 - c.warm / 400).toFixed(3)}`);
     if (c.sharp) a.push(`unsharp=5:5:${(c.sharp / 100 * 1.5).toFixed(2)}`);
