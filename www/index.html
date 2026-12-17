@@ -246,7 +246,15 @@ details{border-bottom:1px solid var(--bd)}summary{padding:10px 12px;font-weight:
 
 .clip.t .h{background:rgba(255,255,255,.55);width:8px}
 .clip.t .h:hover{background:#fff}
-</style></head><body>
+</style><style>
+/* preview always fits the space left over by the buttons */
+.pv{overflow:auto}
+.pv>*{flex-shrink:0}
+.pv>.stage{flex:1 1 0;min-height:150px;overflow:hidden;container-type:size}
+.stage #cv{max-width:100cqw;max-height:100cqh}
+@media(max-width:900px){.pv>.stage{flex:none;height:36vh}}
+</style>
+</head><body>
 <svg width="0" height="0" style="position:absolute"><filter id="sh" color-interpolation-filters="sRGB"><feConvolveMatrix id="km" order="3" kernelMatrix="0 0 0 0 1 0 0 0 0" preserveAlpha="true"/></filter><filter id="tn" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR id="fr" type="table" tableValues="0 1"/><feFuncG id="fg" type="table" tableValues="0 1"/><feFuncB id="fb" type="table" tableValues="0 1"/></feComponentTransfer></filter></svg>
 <div id="toast"></div><div id="cm" hidden></div><div id="xp" hidden><div class="xc"><h3 id="xpt">Exporting</h3><div id="xbar"><i></i></div><p id="xpm"></p><button id="xpc">Cancel export</button></div></div><div class="app">
 <header class="hd"><b class="brand">AR <i>Video Pro</i></b><div class="sp"></div><select id="thm" title="Theme"></select><button id="un">&#8630; Undo</button><button id="re">&#8631; Redo</button><button id="sv">Save</button><label class="btn">Open<input id="op" type="file" multiple accept=".arvp,video/*,audio/*,image/*" hidden></label>
