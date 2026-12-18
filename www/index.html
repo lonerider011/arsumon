@@ -254,6 +254,44 @@ details{border-bottom:1px solid var(--bd)}summary{padding:10px 12px;font-weight:
 .stage #cv{max-width:100cqw;max-height:100cqh}
 @media(max-width:900px){.pv>.stage{flex:none;height:36vh}}
 </style>
+<style id="mobcss">
+.mob,.mob body{overflow:hidden;height:100%}
+.mob .app{display:flex;flex-direction:column;height:100dvh;padding-top:env(safe-area-inset-top);background:#0b0c10}
+.mob .hd,.mob .pv .row,.mob #tbar,.mob .rt,.mob .lf{display:none}
+#mtop,#mtr,#msub,#mmain,#home{display:none}
+.mob #mtop{display:flex;align-items:center;gap:10px;padding:8px 12px}
+#mtop .bk{font-size:26px;background:none;border:0;color:#fff;padding:0 6px}
+#mtop b{flex:1;font-size:17px}
+.mob #mtop button.pri,.mob #mtop #ex{background:#3b82f6;color:#fff;border:0;border-radius:18px;padding:8px 18px;font-weight:700;font-size:14px}
+.mob #mtop #sv{background:#1b1d25;color:#fff;border:0;border-radius:18px;padding:8px 14px}
+.mob .pv{flex:1;min-height:0;padding:0 6px;gap:0}
+.mob .pv>.stage{flex:1 1 0;min-height:0}
+.mob #mtr{display:flex;align-items:center;gap:14px;padding:8px 14px;color:#9aa0ad;font-size:12px}
+#mtr #tm{flex:1}#mtr button{background:none;border:0;color:#e8eaf0;font-size:20px;padding:6px 8px}
+#mtr #pl{background:#fff;color:#000;border-radius:50%;width:46px;height:46px;font-size:11px;font-weight:700;padding:0}
+.mob .tlsec{flex:none;height:27vh;max-height:210px;border-top:1px solid #23252e;overflow:hidden}
+.mob .tlw{min-height:0}
+.mob #msub{display:flex;gap:4px;overflow-x:auto;padding:6px 8px;background:#12131a;border-top:1px solid #23252e}
+.mob #mmain{display:flex;justify-content:space-around;padding:4px 4px calc(6px + env(safe-area-inset-bottom));background:#0b0c10}
+.mob .mi{flex:none;min-width:58px;background:none;border:0;color:#c9ccd6;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;padding:6px 4px;border-radius:10px}
+#mmain .mi{flex:1}.mob .mi i{font-style:normal;font-size:21px;line-height:1.1}
+.mob .mi.on{color:#60a5fa}.mob #msub .mi{color:#fff}
+.mob .lf.show,.mob .rt.show{display:flex;flex-direction:column;position:fixed;left:0;right:0;bottom:var(--bh,130px);max-height:56vh;overflow:auto;z-index:50;border:0;border-top:1px solid #333;border-radius:18px 18px 0 0;background:#14151c;box-shadow:0 -10px 30px #0008}
+.mob .rt.show details.hid{display:none}
+.msx{position:sticky;top:0;align-self:flex-end;background:#2a2d38;color:#fff;border:0;border-radius:50%;width:34px;height:34px;margin:6px;z-index:2}
+.mob #home{display:block;position:fixed;inset:0;z-index:200;background:radial-gradient(circle at 80% 0,#1c2540,#0b0c10 60%);color:#fff;overflow:auto;padding:calc(18px + env(safe-area-inset-top)) 18px 30px}
+.mob #home.off{display:none}
+#home h1{font-size:26px;margin:0 0 2px}#home h1 i{color:#60a5fa;font-style:normal}
+#home .w{font-size:22px;font-weight:700;margin:26px 0 14px}
+#home .tabs{display:flex;gap:8px}#home .tabs span{padding:10px 18px;border-radius:12px;background:#1b1d25;color:#9aa0ad;font-weight:600}#home .tabs .on{background:#3b82f6;color:#fff}
+#home .nw{margin:16px 0;height:150px;border-radius:20px;background:#171922;border:1px solid #2a2d38;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:17px;font-weight:700}
+#home .nw i{font-style:normal;font-size:38px;width:62px;height:62px;border-radius:50%;background:#fff;color:#000;display:flex;align-items:center;justify-content:center}
+#home h3{margin:18px 0 10px}
+#home .g{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#home .c{background:#171922;border-radius:14px;overflow:hidden}#home .c img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#000}
+#home .c div{padding:8px 10px;font-size:13px}#home .c small{display:block;color:#8a90a0}
+#home .em{color:#8a90a0;font-size:13px;grid-column:1/3}
+</style>
 </head><body>
 <svg width="0" height="0" style="position:absolute"><filter id="sh" color-interpolation-filters="sRGB"><feConvolveMatrix id="km" order="3" kernelMatrix="0 0 0 0 1 0 0 0 0" preserveAlpha="true"/></filter><filter id="tn" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR id="fr" type="table" tableValues="0 1"/><feFuncG id="fg" type="table" tableValues="0 1"/><feFuncB id="fb" type="table" tableValues="0 1"/></feComponentTransfer></filter></svg>
 <div id="toast"></div><div id="cm" hidden></div><div id="xp" hidden><div class="xc"><h3 id="xpt">Exporting</h3><div id="xbar"><i></i></div><p id="xpm"></p><button id="xpc">Cancel export</button></div></div><div class="app">
@@ -1048,5 +1086,89 @@ const add=(t,f)=>{const x=document.createElement('button');x.type='button';x.tex
 const turn=(c,d)=>c.rot=((c.rot||0)+(!c.mx!=!c.my?-d:d)+360)%360;
 add('⟲ Rotate left',c=>turn(c,-90));add('⟳ Rotate right',c=>turn(c,90));add('⇋ Mirror',c=>c.mx=!c.mx);add('⇵ Flip',c=>c.my=!c.my);add('Reset',c=>{c.rot=0;c.mx=c.my=false});
 document.querySelector('.stage').after(bar)})();
+</script>
+<script id="tts">
+/* ===== Script to Voice: ElevenLabs text to speech (74 languages incl. Bangla, Urdu) + voice cloning ===== */
+(()=>{const API='https://api.elevenlabs.io/v1',$=id=>document.getElementById(id),ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v)}catch(e){return ''}};
+const SAMPLES={'বাংলা':'আজ সকালে আমি নদীর ধারে হাঁটতে গিয়েছিলাম। ঠান্ডা বাতাস বইছিল, আর দূরে পাখিরা সুরেলা গলায় গান গাইছিল। আমার মনে হলো, জীবন কত সুন্দর, যদি আমরা একটু থেমে চারপাশটা দেখি। প্রতিদিনের ব্যস্ততার মাঝেও কিছু শান্ত মুহূর্ত খুঁজে নেওয়া খুব জরুরি। আজকের দিনটা আমি আমার প্রিয় মানুষদের সাথে কাটাতে চাই। চলুন, নতুন গল্প শুরু করি, আর প্রতিটা মুহূর্তকে মূল্য দিই। ধন্যবাদ সবাইকে, আমার সাথে থাকার জন্য।',
+'English':'This morning I took a slow walk by the river. The air was cool, and the birds were singing somewhere in the distance. It reminded me how beautiful life can be when we stop for a moment and look around. In the middle of a busy week, it is important to find a few quiet minutes for ourselves. Today I want to spend my time with the people I love. So let us begin a new story, and make every moment count. Thank you all for being here with me.',
+'اردو':'آج صبح میں دریا کے کنارے ٹہلنے گیا تھا۔ ہوا ٹھنڈی تھی اور دور کہیں پرندے خوبصورت آواز میں گا رہے تھے۔ مجھے احساس ہوا کہ زندگی کتنی حسین ہے اگر ہم ذرا رک کر اپنے آس پاس دیکھیں۔ روزمرہ کی مصروفیت میں بھی کچھ پرسکون لمحے ڈھونڈنا بہت ضروری ہے۔ آج کا دن میں اپنے پیاروں کے ساتھ گزارنا چاہتا ہوں۔ آئیے نئی کہانی شروع کریں اور ہر لمحے کی قدر کریں۔ میرا ساتھ دینے کا بہت شکریہ۔',
+'हिन्दी':'आज सुबह मैं नदी के किनारे टहलने गया था। हवा ठंडी थी और दूर कहीं पंछी मीठे सुर में गा रहे थे। मुझे लगा कि ज़िंदगी कितनी सुंदर है, अगर हम थोड़ा रुककर आसपास देखें। रोज़ की भागदौड़ में भी कुछ शांत पल ढूँढना बहुत ज़रूरी है। आज का दिन मैं अपने प्रियजनों के साथ बिताना चाहता हूँ। चलिए, नई कहानी शुरू करें और हर पल की कद्र करें। मेरे साथ रहने के लिए सबका धन्यवाद।',
+'العربية':'هذا الصباح خرجت أتمشى بهدوء قرب النهر. كان الهواء بارداً، وكانت الطيور تغني في مكان بعيد. تذكرت كم الحياة جميلة عندما نتوقف قليلاً وننظر حولنا. وسط الانشغال اليومي من المهم أن نجد دقائق هادئة لأنفسنا. اليوم أريد أن أقضي وقتي مع من أحب. فلنبدأ قصة جديدة ونجعل كل لحظة ذات قيمة. شكراً لكم جميعاً على وجودكم معي.'};
+const box=document.createElement('div');box.style.cssText='display:none;position:fixed;inset:0;z-index:300;background:#000b;overflow:auto;padding:12px';
+box.innerHTML=`<div style="max-width:560px;margin:0 auto;background:#14151c;color:#eee;border:1px solid #333;border-radius:14px;padding:14px;font:14px system-ui,sans-serif">
+<div style="display:flex;align-items:center"><b style="flex:1;font-size:16px">Script to Voice</b><button id="q_tx">✕</button></div>
+<p style="color:#9aa0ad;margin:6px 0">ElevenLabs ব্যবহার করে। elevenlabs.io তে ইমেইল দিয়ে অ্যাকাউন্ট খুলুন, Developers এ গিয়ে API key কপি করে এখানে বসান।</p>
+<input id="q_tk" type="password" placeholder="ElevenLabs API key" style="width:100%;box-sizing:border-box">
+<div style="display:flex;gap:6px;margin:8px 0"><button id="q_tc">Connect / Load voices</button><span id="q_ts" style="align-self:center;color:#9aa0ad"></span></div>
+<label>Voice</label><select id="q_tv" style="width:100%"></select>
+<label>Model</label><select id="q_tm" style="width:100%"><option value="eleven_v3">Eleven v3 (74 languages, Bangla and Urdu)</option><option value="eleven_multilingual_v2">Multilingual v2 (29 languages, very stable)</option></select>
+<label>Script (যে ভাষায় লিখবেন, ওই ভাষাতেই অডিও হবে)</label><textarea id="q_tt" rows="6" style="width:100%;box-sizing:border-box" placeholder="এখানে স্ক্রিপ্ট লিখুন..."></textarea>
+<button id="q_tg" class="pri" style="width:100%;margin:8px 0">Generate and add to timeline</button>
+<details><summary>নিজের বা অন্য কারো ভয়েস ক্লোন করুন</summary>
+<p style="color:#9aa0ad">পরিষ্কার জায়গায় ১ থেকে ২ মিনিট ধরে নিচের স্যাম্পল স্ক্রিপ্টটা ধীরে পড়ে রেকর্ড করুন, অথবা আগের রেকর্ড করা ফাইল দিন। যার ভয়েস, তার অনুমতি নিয়ে নেবেন।</p>
+<select id="q_tl" style="width:100%"></select><div id="q_tp" style="background:#1c1e27;border-radius:8px;padding:8px;margin:6px 0;line-height:1.6"></div>
+<input id="q_tn" placeholder="Voice name" style="width:100%;box-sizing:border-box">
+<div style="display:flex;gap:6px;margin:8px 0;flex-wrap:wrap"><button id="q_tr">● Record</button><label class="btn">Upload audio<input id="q_tf" type="file" accept="audio/*,video/*" multiple hidden></label><button id="q_tk2" class="pri">Create voice</button></div><span id="q_tz" style="color:#9aa0ad"></span></details></div>`;
+document.body.appendChild(box);
+const S=(m)=>{$('q_ts').textContent=m},files=[];let rec=null,vs=[];
+const H=()=>({'xi-api-key':$('q_tk').value.trim()});
+const err=async r=>{let m=r.status+'';try{const j=await r.json();m=(j.detail&&(j.detail.message||j.detail))||m}catch(e){}return new Error(typeof m=='string'?m:JSON.stringify(m))};
+async function load(){const k=$('q_tk').value.trim();if(!k)return S('API key দিন');ls('arvp-el',k);S('Loading...');try{const r=await fetch(API+'/voices',{headers:H()});if(!r.ok)throw await err(r);vs=(await r.json()).voices||[];
+const g=(t,f)=>{const a=vs.filter(f);return a.length?'<optgroup label="'+t+'">'+a.map(v=>'<option value="'+v.voice_id+'">'+v.name+'</option>').join('')+'</optgroup>':''},my=v=>['cloned','generated','professional'].includes(v.category),gd=v=>(v.labels||{}).gender;
+$('q_tv').innerHTML=g('My / cloned voices',my)+g('Male',v=>!my(v)&&gd(v)=='male')+g('Female',v=>!my(v)&&gd(v)=='female')+g('Other',v=>!my(v)&&gd(v)!='male'&&gd(v)!='female');S(vs.length+' voices ready')}catch(e){S('Failed: '+e.message)}}
+$('q_tc').onclick=load;$('q_tx').onclick=()=>box.style.display='none';
+$('q_tl').innerHTML=Object.keys(SAMPLES).map(k=>'<option>'+k+'</option>').join('');$('q_tl').onchange=()=>$('q_tp').textContent=SAMPLES[$('q_tl').value];$('q_tp').textContent=SAMPLES['বাংলা'];
+$('q_tr').onclick=async()=>{const b=$('q_tr');if(rec){rec.stop();return}try{const ms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:true}}),ch=[];rec=new MediaRecorder(ms);rec.ondataavailable=e=>ch.push(e.data);rec.onstop=()=>{ms.getTracks().forEach(t=>t.stop());files.push(new File(ch,'sample'+files.length+'.webm',{type:'audio/webm'}));rec=null;b.textContent='● Record';$('q_tz').textContent=files.length+' sample ready'};rec.start();b.textContent='■ Stop'}catch(e){$('q_tz').textContent='মাইক চালু করা যায়নি: '+e.message}};
+$('q_tf').onchange=e=>{files.push(...e.target.files);e.target.value='';$('q_tz').textContent=files.length+' sample ready'};
+$('q_tk2').onclick=async()=>{if(!files.length)return $('q_tz').textContent='আগে স্যাম্পল দিন';if(!$('q_tk').value.trim())return $('q_tz').textContent='API key দিন';const f=new FormData();f.append('name',$('q_tn').value.trim()||'My voice');files.forEach(x=>f.append('files',x));f.append('remove_background_noise','true');$('q_tz').textContent='Creating voice...';
+try{const r=await fetch(API+'/voices/add',{method:'POST',headers:H(),body:f});if(!r.ok)throw await err(r);const j=await r.json();files.length=0;await load();$('q_tv').value=j.voice_id;$('q_tz').textContent='Voice তৈরি হয়েছে, এখন ব্যবহার করতে পারেন'}catch(e){$('q_tz').textContent='Failed: '+e.message+' (Voice cloning এর জন্য ElevenLabs এর paid plan লাগে)'}};
+$('q_tg').onclick=async()=>{const t=$('q_tt').value.trim(),v=$('q_tv').value;if(!t||!v)return S('Script আর voice দুটোই লাগবে');const b=$('q_tg');b.disabled=true;S('Generating...');
+try{const r=await fetch(API+'/text-to-speech/'+v+'?output_format=mp3_44100_128',{method:'POST',headers:{...H(),'Content-Type':'application/json'},body:JSON.stringify({text:t,model_id:$('q_tm').value})});if(!r.ok)throw await err(r);const u=URL.createObjectURL(await r.blob()),n=($('q_tv').selectedOptions[0]||{}).text||'Voice',d=await new Promise(res=>{const a=new Audio(u);a.onloadedmetadata=()=>res(a.duration);a.onerror=()=>res(0)});if(!d)throw new Error('অডিও পড়া যায়নি');
+media.push({t:'audio',u,name:'Voice - '+n+'.mp3',d,th:'',path:null});bin();await addA(u,'Voice - '+n,tPos,d);chg();S('Added at the red pointer');box.style.display='none'}catch(e){S('Failed: '+e.message)}b.disabled=false};
+window.openTTS=()=>{const k=ls('arvp-el');if(k&&!$('q_tk').value){$('q_tk').value=k;load()}box.style.display='block'};
+const row=document.querySelector('.pv .row'),b=document.createElement('button');b.textContent='🗣 Script to Voice';b.onclick=window.openTTS;row.appendChild(b);
+})();
+</script>
+<script>
+/* ===== AR Video Pro mobile interface (home screen, bottom tool bars, sheets) ===== */
+(()=>{if(!(innerWidth<=900||(typeof isCap!='undefined'&&isCap)))return;
+document.documentElement.classList.add('mob');
+const $=id=>document.getElementById(id),E=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e},app=document.querySelector('.app'),pv=document.querySelector('.pv'),lf=document.querySelector('.lf'),rt=document.querySelector('.rt'),tbar=document.querySelector('.stage').nextElementSibling;tbar.id='tbar';
+/* top bar */
+const top=E('div');top.id='mtop';const bk=E('button','bk','‹');bk.onclick=()=>{closeSheets();showHome()};top.append(bk,E('b','','AR Video Pro'),$('sv'),$('ex'));app.prepend(top);
+/* play row */
+const tr=E('div');tr.id='mtr';tr.append($('tm'),$('un'),$('re'),$('pl'));$('un').textContent='↶';$('re').textContent='↷';pv.append(tr);
+/* sheets */
+function closeSheets(){lf.classList.remove('show');rt.classList.remove('show');sizeBars()}
+[lf,rt].forEach(s=>{const x=E('button','msx','✕');x.onclick=closeSheets;s.prepend(x)});
+function panel(name){closeSheets();rt.querySelectorAll('details').forEach(d=>{const on=d.firstElementChild.textContent.trim().startsWith(name);d.classList.toggle('hid',!on);if(on)d.open=true});rt.classList.add('show');rt.scrollTop=0}
+function media(){closeSheets();lf.classList.add('show')}
+/* tools */
+const ck=id=>()=>$(id).click(),bt=t=>()=>[...tbar.querySelectorAll('button')].find(b=>b.textContent.includes(t)).click(),
+sounds=()=>[...lf.querySelectorAll('.ph button')].find(b=>b.textContent.includes('Sounds')).click();
+const G={
+Edit:['✂',[['Split','✂',ck('sp')],['Delete','🗑',ck('del')],['Speed','⏱',()=>panel('Edit')],['Hook','⚡',ck('hook')],['Keyframe','◆',ck('kfa')],['Rotate','⟳',bt('Rotate right')],['Mirror','⇋',bt('Mirror')],['Flip','⇵',bt('Flip')],['Snap','🧲',ck('snp')],['Compare','◧',ck('cmp')]]],
+Audio:['♪',[['Sounds','♫',()=>{media();sounds()}],['Voice','🎙',ck('vo')],['Detach','⛓',ck('dta')],['Volume','🔊',()=>panel('Audio')],['+ Audio','＋',ck('aa')],['Script→Voice','🗣',()=>openTTS()]]],
+Text:['T',[['+ Text','Ｔ',()=>{$('txadd').click();panel('Text')}],['Style','Aa',()=>panel('Text')]]],
+Overlay:['▣',[['Media','🎞',media],['+ Video','＋',ck('av')],['Position','⤧',()=>panel('Edit')]]],
+Effects:['✦',[['Filters','✨',()=>panel('Filters')],['Stabilize','🎯',()=>panel('VR')],['360°','◎',()=>panel('360')],['Keyframes','◆',()=>panel('Keyframes')]]],
+Adjust:['◐',[['Color','🎨',()=>panel('Color')],['Light','☀',()=>panel('Light')]]]};
+const sub=E('div');sub.id='msub';const main=E('div');main.id='mmain';app.append(sub,main);
+const mk=(l,i,f,c)=>{const b=E('button','mi'+(c?' '+c:''),'<i>'+i+'</i>'+l);b.onclick=f;return b};
+function open(k){[...main.children].forEach(b=>b.classList.toggle('on',b.dataset.k==k));sub.replaceChildren(...G[k][1].map(([l,i,f])=>mk(l,i,f)))}
+for(const k in G){const b=mk(k,G[k][0],()=>open(k));b.dataset.k=k;main.append(b)}open('Edit');
+function sizeBars(){document.documentElement.style.setProperty('--bh',(sub.offsetHeight+main.offsetHeight)+'px')}addEventListener('resize',sizeBars);setTimeout(sizeBars,300);
+/* home screen */
+const home=E('div');home.id='home';document.body.append(home);
+const R=()=>{try{return JSON.parse(localStorage.getItem('arvp-recent')||'[]')}catch(e){return[]}};
+function showHome(){const r=R();home.innerHTML='<h1>AR <i>Video Pro</i></h1><div class="w">Welcome back, Sumon vai</div><div class="tabs"><span class="on">New Project</span></div><div class="nw" id="hnew"><i>+</i>New project</div>'+(clips.length?'<div class="nw" id="hcon" style="height:64px;flex-direction:row">▶ Continue editing</div>':'')+'<h3>Recent Projects</h3><div class="g" id="hg">'+(r.length?r.map((p,i)=>'<div class="c" data-i="'+i+'"><img src="'+p.t+'"><div>'+p.n+'<small>'+p.d+'</small></div></div>').join(''):'<div class="em">Saved projects will show here. Tap a project, then pick its .arvp file with the videos.</div>')+'</div>';
+home.classList.remove('off');
+$('hnew').onclick=()=>{if(clips.length&&!confirm('Start a new project? Unsaved work will be lost.'))return;if(clips.length){location.hash='new';location.reload();return}home.classList.add('off');media()};
+if($('hcon'))$('hcon').onclick=()=>home.classList.add('off');
+home.querySelectorAll('.c').forEach(c=>c.onclick=()=>{home.classList.add('off');toast('Select the .arvp file together with its media files');$('op').click()})}
+$('sv').addEventListener('click',()=>{if(!clips.length)return;const t=document.createElement('canvas');t.width=320;t.height=180;t.getContext('2d').drawImage($('cv'),0,0,320,180);const r=R(),d=new Date();r.unshift({n:'Project '+(r.length+1),d:d.toLocaleDateString(),t:t.toDataURL('image/jpeg',.6)});try{localStorage.setItem('arvp-recent',JSON.stringify(r.slice(0,12)))}catch(e){}});
+if(location.hash=='#new'){history.replaceState(null,'',location.pathname);home.classList.add('off');setTimeout(media,200)}else showHome();
+})();
 </script>
 </body></html>
