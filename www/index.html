@@ -1099,7 +1099,7 @@ const box=document.createElement('div');box.style.cssText='display:none;position
 box.innerHTML=`<div style="max-width:560px;margin:0 auto;background:#14151c;color:#eee;border:1px solid #333;border-radius:14px;padding:14px;font:14px system-ui,sans-serif">
 <div style="display:flex;align-items:center"><b style="flex:1;font-size:16px">Script to Voice</b><button id="q_tx">✕</button></div>
 <p style="color:#9aa0ad;margin:6px 0">ElevenLabs ব্যবহার করে। elevenlabs.io তে ইমেইল দিয়ে অ্যাকাউন্ট খুলুন, Developers এ গিয়ে API key কপি করে এখানে বসান।</p>
-<input id="q_tk" type="password" placeholder="ElevenLabs API key" style="width:100%;box-sizing:border-box">
+<input id="q_tk" type="password" placeholder="ElevenLabs API key" style="width:100%;box-sizing:border-box"><button type="button" id="q_tpa" style="margin-top:6px">Paste from clipboard</button>
 <div style="display:flex;gap:6px;margin:8px 0"><button id="q_tc">Connect / Load voices</button><span id="q_ts" style="align-self:center;color:#9aa0ad"></span></div>
 <label>Voice</label><select id="q_tv" style="width:100%"></select>
 <label>Model</label><select id="q_tm" style="width:100%"><option value="eleven_v3">Eleven v3 (74 languages, Bangla and Urdu)</option><option value="eleven_multilingual_v2">Multilingual v2 (29 languages, very stable)</option></select>
@@ -1117,7 +1117,7 @@ const err=async r=>{let m=r.status+'';try{const j=await r.json();m=(j.detail&&(j
 async function load(){const k=$('q_tk').value.trim();if(!k)return S('API key দিন');ls('arvp-el',k);S('Loading...');try{const r=await fetch(API+'/voices',{headers:H()});if(!r.ok)throw await err(r);vs=(await r.json()).voices||[];
 const g=(t,f)=>{const a=vs.filter(f);return a.length?'<optgroup label="'+t+'">'+a.map(v=>'<option value="'+v.voice_id+'">'+v.name+'</option>').join('')+'</optgroup>':''},my=v=>['cloned','generated','professional'].includes(v.category),gd=v=>(v.labels||{}).gender;
 $('q_tv').innerHTML=g('My / cloned voices',my)+g('Male',v=>!my(v)&&gd(v)=='male')+g('Female',v=>!my(v)&&gd(v)=='female')+g('Other',v=>!my(v)&&gd(v)!='male'&&gd(v)!='female');S(vs.length+' voices ready')}catch(e){S('Failed: '+e.message)}}
-$('q_tc').onclick=load;$('q_tx').onclick=()=>box.style.display='none';
+$('q_tpa').onclick=async()=>{try{$('q_tk').value=(await navigator.clipboard.readText()).trim();S('Pasted')}catch(e){S('Paste হয়নি, কী-টা আবার কপি করে চেষ্টা করুন')}};$('q_tc').onclick=load;$('q_tx').onclick=()=>box.style.display='none';
 $('q_tl').innerHTML=Object.keys(SAMPLES).map(k=>'<option>'+k+'</option>').join('');$('q_tl').onchange=()=>$('q_tp').textContent=SAMPLES[$('q_tl').value];$('q_tp').textContent=SAMPLES['বাংলা'];
 $('q_tr').onclick=async()=>{const b=$('q_tr');if(rec){rec.stop();return}try{const ms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:true}}),ch=[];rec=new MediaRecorder(ms);rec.ondataavailable=e=>ch.push(e.data);rec.onstop=()=>{ms.getTracks().forEach(t=>t.stop());files.push(new File(ch,'sample'+files.length+'.webm',{type:'audio/webm'}));rec=null;b.textContent='● Record';$('q_tz').textContent=files.length+' sample ready'};rec.start();b.textContent='■ Stop'}catch(e){$('q_tz').textContent='মাইক চালু করা যায়নি: '+e.message}};
 $('q_tf').onchange=e=>{files.push(...e.target.files);e.target.value='';$('q_tz').textContent=files.length+' sample ready'};
@@ -1132,7 +1132,7 @@ const row=document.querySelector('.pv .row'),b=document.createElement('button');
 </script>
 <script>
 /* ===== AR Video Pro mobile interface (home screen, bottom tool bars, sheets) ===== */
-(()=>{if(!(innerWidth<=900||(typeof isCap!='undefined'&&isCap)))return;
+(()=>{if(!((typeof isCap!='undefined'&&isCap)||(innerWidth<=900&&!window.turjo)))return;
 document.documentElement.classList.add('mob');
 const $=id=>document.getElementById(id),E=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e},app=document.querySelector('.app'),pv=document.querySelector('.pv'),lf=document.querySelector('.lf'),rt=document.querySelector('.rt'),tbar=document.querySelector('.stage').nextElementSibling;tbar.id='tbar';
 /* top bar */
