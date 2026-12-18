@@ -19,7 +19,21 @@ function outFile() {
 function createWindow() {
   const win = new BrowserWindow({ width: 1280, height: 820, backgroundColor: '#0e0f13',
     webPreferences: { preload: path.join(__dirname, 'preload.js') } });
-  Menu.setApplicationMenu(null);
+  /* allow the ElevenLabs voice service to answer the app (Script to Voice) */
+  win.webContents.session.webRequest.onHeadersReceived({ urls: ['https://api.elevenlabs.io/*'] }, (d, cb) => {
+    const h = {}; for (const k in d.responseHeaders) if (!/^access-control-/i.test(k)) h[k] = d.responseHeaders[k];
+    h['Access-Control-Allow-Origin'] = ['*']; h['Access-Control-Allow-Headers'] = ['*']; h['Access-Control-Allow-Methods'] = ['GET, POST, OPTIONS'];
+    cb({ responseHeaders: h, statusLine: d.statusLine });
+  });
+  /* keep the menu bar hidden, but keep Ctrl+C / Ctrl+V / right click working in text boxes */
+  Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'Edit', submenu: [
+    { role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] }]));
+  win.setMenuBarVisibility(false);
+  win.webContents.on('context-menu', (e, p) => {
+    if (!p.isEditable && !p.selectionText) return;
+    Menu.buildFromTemplate([{ role: 'cut', enabled: p.editFlags.canCut }, { role: 'copy', enabled: p.editFlags.canCopy },
+      { role: 'paste', enabled: p.editFlags.canPaste }, { type: 'separator' }, { role: 'selectAll' }]).popup();
+  });
   win.loadFile('www/index.html');
 }
 
