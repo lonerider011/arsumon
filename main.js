@@ -18,7 +18,7 @@ function outFile() {
 
 function createWindow() {
   const win = new BrowserWindow({ width: 1280, height: 820, backgroundColor: '#0e0f13',
-    webPreferences: { preload: path.join(__dirname, 'preload.js') } });
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false } });
   /* allow the ElevenLabs voice service to answer the app (Script to Voice) */
   win.webContents.session.webRequest.onHeadersReceived({ urls: ['https://api.elevenlabs.io/*'] }, (d, cb) => {
     const h = {}; for (const k in d.responseHeaders) if (!/^access-control-/i.test(k)) h[k] = d.responseHeaders[k];
@@ -37,19 +37,38 @@ function createWindow() {
   win.loadFile('www/index.html');
 }
 
-/* exact (real time) export: convert the recorded WebM to MP4 */
-ipcMain.handle('save-video', async (e, buf, ext) => {
+/* convert a recorded WebM (or copy an MP4) into the final MP4 in Downloads */
+function finishVideo(tmp, ext) {
   const filePath = outFile(), name = path.basename(filePath);
-  const tmp = path.join(os.tmpdir(), 'arvp-' + Date.now() + '.' + ext);
-  fs.writeFileSync(tmp, Buffer.from(buf));
-  if (ext === 'mp4') { fs.copyFileSync(tmp, filePath); fs.unlinkSync(tmp); return { ok: true, name, file: filePath }; }
+  if (ext === 'mp4') { try { fs.copyFileSync(tmp, filePath); fs.unlinkSync(tmp); return Promise.resolve({ ok: true, name, file: filePath }); } catch (x) { return Promise.resolve({ ok: false, error: String(x) }); } }
   return new Promise(res => {
     const p = spawn(ffmpegPath, ['-y', '-i', tmp, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', filePath]);
-    let err = ''; p.stderr.on('data', d => { err += d; });
-    p.on('close', c => { fs.unlink(tmp, () => {}); res(c === 0 ? { ok: true, name, file: filePath } : { ok: false, error: err.slice(-400) }); });
+    let err = ''; p.stderr.on('data', d => { err = (err + d).slice(-400); });
+    p.on('close', c => { fs.unlink(tmp, () => {}); res(c === 0 ? { ok: true, name, file: filePath } : { ok: false, error: err }); });
     p.on('error', x => res({ ok: false, error: String(x) }));
   });
+}
+
+/* exact (real time) export, small file in one piece */
+ipcMain.handle('save-video', async (e, buf, ext) => {
+  const tmp = path.join(os.tmpdir(), 'arvp-' + Date.now() + '.' + ext);
+  fs.writeFileSync(tmp, Buffer.from(buf));
+  return finishVideo(tmp, ext);
 });
+
+/* exact (real time) export, any length: the recording is written to disk piece by piece, nothing piles up in memory */
+let chunkJob = null;
+ipcMain.handle('chunk-start', (e, ext) => {
+  if (chunkJob) { try { fs.unlinkSync(chunkJob.tmp); } catch (x) { } }
+  chunkJob = { ext, tmp: path.join(os.tmpdir(), 'arvp-rt-' + Date.now() + '.' + ext) };
+  fs.writeFileSync(chunkJob.tmp, ''); return true;
+});
+ipcMain.handle('chunk', (e, buf) => { if (chunkJob) fs.appendFileSync(chunkJob.tmp, Buffer.from(buf)); return true; });
+ipcMain.handle('chunk-end', async () => {
+  if (!chunkJob) return { ok: false, error: 'No recording' };
+  const j = chunkJob; chunkJob = null; return finishVideo(j.tmp, j.ext);
+});
+ipcMain.handle('chunk-abort', () => { if (chunkJob) { try { fs.unlinkSync(chunkJob.tmp); } catch (x) { } chunkJob = null; } return true; });
 
 /* fast export: ffmpeg builds the whole timeline without playing it (GPU encoder when available) */
 let ctl = null;
