@@ -722,14 +722,27 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.target.type!='text')
 let vraf=0;
 async function listMics(){try{const d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind=='audioinput'),cur0=$('mic').value;$('mic').innerHTML='<option value="">Default microphone</option>'+d.map((x,i)=>`<option value="${x.deviceId}">${x.label||'Microphone '+(i+1)}</option>`).join('');$('mic').value=cur0}catch(e){}}
 navigator.mediaDevices&&(navigator.mediaDevices.ondevicechange=()=>listMics());
-const recHud=document.createElement('div');recHud.id='rec';recHud.style.cssText='display:none;position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:150;align-items:center;gap:10px;background:#1a0f12;color:#fff;border:1px solid #ff3b5c;border-radius:24px;padding:8px 14px;font:600 14px system-ui,sans-serif;box-shadow:0 6px 24px #000a';
-recHud.innerHTML='<style>@keyframes rb{50%{opacity:.2}}</style><span style="color:#ff3b5c;animation:rb 1s infinite">●</span><span>Recording</span><b id="rect" style="min-width:42px;font-variant-numeric:tabular-nums">0:00</b><span style="width:110px;height:8px;background:#333;border-radius:4px;overflow:hidden"><i id="recl" style="display:block;height:100%;width:0;background:#4ade80"></i></span><button id="recs" type="button" style="background:#ff3b5c;color:#fff;border:0;border-radius:14px;padding:5px 12px">Stop</button>';
+const recHud=document.createElement('div');recHud.id='rec';recHud.style.cssText='display:none;position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:150;width:min(760px,94vw);box-sizing:border-box;flex-direction:column;align-items:center;background:#000;color:#fff;border:1px solid #2a2a2a;border-radius:18px;padding:8px 10px 12px;font:600 14px system-ui,sans-serif;box-shadow:0 10px 40px #000c';
+recHud.innerHTML='<style>@keyframes rb{50%{opacity:.2}}</style><canvas id="recc" width="760" height="190" style="width:100%;height:auto"></canvas><div style="display:flex;align-items:center;gap:12px;margin-top:2px"><span style="color:#ff3b5c;animation:rb 1s infinite">●</span><span>Recording</span><b id="rect" style="min-width:44px;font-variant-numeric:tabular-nums">0:00</b><button id="recs" type="button" style="background:#ff3b5c;color:#fff;border:0;border-radius:16px;padding:6px 18px">Stop</button></div>';
 document.body.appendChild(recHud);recHud.querySelector('#recs').onclick=()=>{if(vr)vr.stop()};
+const recH=[],recJ=Array.from({length:60},()=>.45+Math.random()*.55);let recTick=0,recLv=0;
+function recDraw(q){const c=$('recc'),g=c.getContext('2d'),W=c.width,H=c.height,cx=W/2,cy=96;recLv+=(q-recLv)*.35;
+if(recTick++%3==0){recH.unshift(Math.min(1,Math.sqrt(q)*1.25));if(recH.length>30)recH.pop()}
+g.clearRect(0,0,W,H);
+for(const sx of[-1,1]){const gr=g.createRadialGradient(cx+sx*190,cy,5,cx+sx*190,cy,190);gr.addColorStop(0,'rgba(255,255,255,'+(.10+recLv*.25)+')');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,W,H)}
+g.fillStyle='#fff';g.shadowColor='#fff';g.shadowBlur=0;
+for(let i=0;i<28;i++){const v=recH[i]??0,hh=Math.max(8,(v*.9+.08)*recJ[i]*165+(i%3)*3),x=cx+70+i*11;
+ for(const sx of[-1,1]){const xx=sx<0?cx-70-i*11:x;g.fillRect(xx-1.5,cy-hh/2,3,hh)}}
+g.shadowColor='#fff';g.shadowBlur=16+recLv*40;g.fillStyle='#fff';g.strokeStyle='#fff';
+g.beginPath();g.roundRect(cx-34,cy-84,68,114,34);g.fill();
+g.shadowBlur=0;g.fillStyle='#000';for(const y of[-56,-34,-12]){g.fillRect(cx-34,cy+y,24,7);g.fillRect(cx+10,cy+y,24,7)}
+g.shadowBlur=16+recLv*40;g.lineWidth=10;g.lineCap='round';g.beginPath();g.arc(cx,cy-12,56,.12*Math.PI,.88*Math.PI);g.stroke();
+g.fillRect(cx-5,cy+44,10,30);g.beginPath();g.roundRect(cx-32,cy+70,64,12,6);g.fill();g.shadowBlur=0}
 async function toggleVO(){if(vr){vr.stop();return}
 try{initAudio();await ac.resume();const md=navigator.mediaDevices;const ms=await md.getUserMedia({audio:{deviceId:$('mic').value?{exact:$('mic').value}:undefined,echoCancellation:true,noiseSuppression:$('vns').checked,autoGainControl:$('vns').checked}}).catch(()=>md.getUserMedia({audio:true}));listMics();
 if($('vcd').checked){for(const n of[3,2,1]){toast('Recording in '+n+' ...');await new Promise(r=>setTimeout(r,900))}}
 const ch=[],t0=tPos,ts=Date.now(),an=ac.createAnalyser();an.fftSize=256;ac.createMediaStreamSource(ms).connect(an);const buf=new Uint8Array(an.fftSize);
-const lv=()=>{an.getByteTimeDomainData(buf);let q=0;for(const v of buf)q=Math.max(q,Math.abs(v-128));const w=Math.min(100,q/128*140)+'%';$('lvl').firstChild.style.width=w;$('recl').style.width=w;const s=Math.floor((Date.now()-ts)/1000);$('rect').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');vraf=requestAnimationFrame(lv)};recHud.style.display='flex';lv();
+const lv=()=>{an.getByteTimeDomainData(buf);let q=0;for(const v of buf)q=Math.max(q,Math.abs(v-128));const w=Math.min(100,q/128*140)+'%';$('lvl').firstChild.style.width=w;recDraw(Math.min(1,q/128*1.6));const s=Math.floor((Date.now()-ts)/1000);$('rect').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');vraf=requestAnimationFrame(lv)};recHud.style.display='flex';lv();
 vr=new MediaRecorder(ms);vr.ondataavailable=e=>ch.push(e.data);
 vr.onstop=async()=>{cancelAnimationFrame(vraf);recHud.style.display='none';$('lvl').firstChild.style.width='0';ms.getTracks().forEach(t=>t.stop());if(gain&&!exporting)gain.gain.value=1;const d=(Date.now()-ts)/1000;vr=null;$('vo').textContent='Voice over';$('vo2').textContent='Start recording';pause();await addA(URL.createObjectURL(new Blob(ch,{type:'audio/webm'})),'Voice over',t0,d)};
 vr.start();if($('vmu').checked&&gain)gain.gain.value=0;$('vo').textContent='Stop recording';$('vo2').textContent='Stop recording';if(clips.length)play()}catch(e){toast(e.name=='NotAllowedError'?'মাইকের অনুমতি বন্ধ আছে। সেটিংস থেকে Microphone চালু করুন।':e.name=='NotFoundError'?'কোনো মাইক পাওয়া যায়নি।':'Microphone not available: '+e.message)}}
