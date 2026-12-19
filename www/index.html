@@ -722,13 +722,16 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.target.type!='text')
 let vraf=0;
 async function listMics(){try{const d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind=='audioinput'),cur0=$('mic').value;$('mic').innerHTML='<option value="">Default microphone</option>'+d.map((x,i)=>`<option value="${x.deviceId}">${x.label||'Microphone '+(i+1)}</option>`).join('');$('mic').value=cur0}catch(e){}}
 navigator.mediaDevices&&(navigator.mediaDevices.ondevicechange=()=>listMics());
+const recHud=document.createElement('div');recHud.id='rec';recHud.style.cssText='display:none;position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:150;align-items:center;gap:10px;background:#1a0f12;color:#fff;border:1px solid #ff3b5c;border-radius:24px;padding:8px 14px;font:600 14px system-ui,sans-serif;box-shadow:0 6px 24px #000a';
+recHud.innerHTML='<style>@keyframes rb{50%{opacity:.2}}</style><span style="color:#ff3b5c;animation:rb 1s infinite">●</span><span>Recording</span><b id="rect" style="min-width:42px;font-variant-numeric:tabular-nums">0:00</b><span style="width:110px;height:8px;background:#333;border-radius:4px;overflow:hidden"><i id="recl" style="display:block;height:100%;width:0;background:#4ade80"></i></span><button id="recs" type="button" style="background:#ff3b5c;color:#fff;border:0;border-radius:14px;padding:5px 12px">Stop</button>';
+document.body.appendChild(recHud);recHud.querySelector('#recs').onclick=()=>{if(vr)vr.stop()};
 async function toggleVO(){if(vr){vr.stop();return}
 try{initAudio();await ac.resume();const md=navigator.mediaDevices;const ms=await md.getUserMedia({audio:{deviceId:$('mic').value?{exact:$('mic').value}:undefined,echoCancellation:true,noiseSuppression:$('vns').checked,autoGainControl:$('vns').checked}}).catch(()=>md.getUserMedia({audio:true}));listMics();
 if($('vcd').checked){for(const n of[3,2,1]){toast('Recording in '+n+' ...');await new Promise(r=>setTimeout(r,900))}}
 const ch=[],t0=tPos,ts=Date.now(),an=ac.createAnalyser();an.fftSize=256;ac.createMediaStreamSource(ms).connect(an);const buf=new Uint8Array(an.fftSize);
-const lv=()=>{an.getByteTimeDomainData(buf);let q=0;for(const v of buf)q=Math.max(q,Math.abs(v-128));$('lvl').firstChild.style.width=Math.min(100,q/128*140)+'%';vraf=requestAnimationFrame(lv)};lv();
+const lv=()=>{an.getByteTimeDomainData(buf);let q=0;for(const v of buf)q=Math.max(q,Math.abs(v-128));const w=Math.min(100,q/128*140)+'%';$('lvl').firstChild.style.width=w;$('recl').style.width=w;const s=Math.floor((Date.now()-ts)/1000);$('rect').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');vraf=requestAnimationFrame(lv)};recHud.style.display='flex';lv();
 vr=new MediaRecorder(ms);vr.ondataavailable=e=>ch.push(e.data);
-vr.onstop=async()=>{cancelAnimationFrame(vraf);$('lvl').firstChild.style.width='0';ms.getTracks().forEach(t=>t.stop());if(gain&&!exporting)gain.gain.value=1;const d=(Date.now()-ts)/1000;vr=null;$('vo').textContent='Voice over';$('vo2').textContent='Start recording';pause();await addA(URL.createObjectURL(new Blob(ch,{type:'audio/webm'})),'Voice over',t0,d)};
+vr.onstop=async()=>{cancelAnimationFrame(vraf);recHud.style.display='none';$('lvl').firstChild.style.width='0';ms.getTracks().forEach(t=>t.stop());if(gain&&!exporting)gain.gain.value=1;const d=(Date.now()-ts)/1000;vr=null;$('vo').textContent='Voice over';$('vo2').textContent='Start recording';pause();await addA(URL.createObjectURL(new Blob(ch,{type:'audio/webm'})),'Voice over',t0,d)};
 vr.start();if($('vmu').checked&&gain)gain.gain.value=0;$('vo').textContent='Stop recording';$('vo2').textContent='Stop recording';if(clips.length)play()}catch(e){toast(e.name=='NotAllowedError'?'মাইকের অনুমতি বন্ধ আছে। সেটিংস থেকে Microphone চালু করুন।':e.name=='NotFoundError'?'কোনো মাইক পাওয়া যায়নি।':'Microphone not available: '+e.message)}}
 $('vo').onclick=toggleVO;$('vo2').onclick=toggleVO;
 /* export */
@@ -871,12 +874,12 @@ function vrUI(){const c=clips[selV];document.querySelectorAll('#vrc button').for
 ['Off','Basic','Medium','Strong'].forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.dataset.l=i;b.onclick=()=>setStab(i);$('vrc').appendChild(b)});
 /* speed, media delete */
 [[1/7,'1/7x'],[.25,'0.25x'],[.5,'0.5x'],[1,'1x'],[2,'2x'],[4,'4x'],[7,'7x']].forEach(([v,l])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>setSpeed(v);$('spc').appendChild(b)});
-function spUI(){const a=selA>=0&&audio[selA],c=cur(),sp=a?(a.speed||1):c?c.speed:1;$('sps').disabled=!(a||c);$('sps').value=Math.round(Math.log10(sp)*100);$('spl').textContent=sp.toFixed(2)+'x'}
+function spUI(){const a=selA>=0&&audio[selA],c=cur(),sp=a?(a.speed||1):c&&c.speed?c.speed:1;$('sps').disabled=!(a||(c&&c.speed));$('sps').value=Math.round(Math.log10(sp)*100);$('spl').textContent=sp.toFixed(2)+'x'}
 $('sps').oninput=e=>{$('spl').textContent=Math.pow(10,e.target.value/100).toFixed(2)+'x'};
 $('sps').onchange=e=>setSpeed(Math.pow(10,e.target.value/100));
 function setSpeed(x){x=Math.max(.1,Math.min(10,x));const a=selA>=0&&audio[selA];
 if(a){if(T('A'+(a.tk+1)).l){toast('This track is locked');return}pause();const span=a.dur*(a.speed||1);a.speed=x;a.dur=span/x;render();spUI();toast('Audio speed '+x.toFixed(2)+'x');return}
-const c=cur();if(!c){toast('Select a clip first');return}pause();c.speed=x;render();sync();seek(Math.min(tPos,Math.max(0,total()-.01)));toast('Speed '+x.toFixed(2)+'x, video and its sound')}
+const c=cur();if(!c||!c.speed){toast('Select a video clip first');return}pause();c.speed=x;render();sync();seek(Math.min(tPos,Math.max(0,total()-.01)));toast('Speed '+x.toFixed(2)+'x, video and its sound')}
 function delMedia(m,q){const used=clips.some(c=>c.src==m.u)||ovs.some(o=>o.src==m.u)||audio.some(a=>a.el.src==m.u)||(logo.img&&logo.img.src==m.u);
 if(used&&!q&&!confirm('"'+m.name+'" is used in your project. Remove it from the timeline too?'))return;pause();
 clips=clips.filter(c=>c.src!=m.u);ovs=ovs.filter(o=>o.src!=m.u);audio=audio.filter(a=>{if(a.el.src==m.u){a.el.pause();return false}return true});if(logo.img&&logo.img.src==m.u)logo.img=null;
