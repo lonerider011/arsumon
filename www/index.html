@@ -292,7 +292,7 @@ details{border-bottom:1px solid var(--bd)}summary{padding:10px 12px;font-weight:
 #home .c div{padding:8px 10px;font-size:13px}#home .c small{display:block;color:#8a90a0}
 #home .em{color:#8a90a0;font-size:13px;grid-column:1/3}
 </style>
-</head><body>
+<style>#vo.rec,.mi.rec{background:#e11d48!important;color:#fff!important;border-color:#e11d48!important}</style></head><body>
 <svg width="0" height="0" style="position:absolute"><filter id="sh" color-interpolation-filters="sRGB"><feConvolveMatrix id="km" order="3" kernelMatrix="0 0 0 0 1 0 0 0 0" preserveAlpha="true"/></filter><filter id="tn" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR id="fr" type="table" tableValues="0 1"/><feFuncG id="fg" type="table" tableValues="0 1"/><feFuncB id="fb" type="table" tableValues="0 1"/></feComponentTransfer></filter></svg>
 <div id="toast"></div><div id="cm" hidden></div><div id="xp" hidden><div class="xc"><h3 id="xpt">Exporting</h3><div id="xbar"><i></i></div><p id="xpm"></p><button id="xpc">Cancel export</button></div></div><div class="app">
 <header class="hd"><b class="brand">AR <i>Video Pro</i></b><div class="sp"></div><select id="thm" title="Theme"></select><button id="un">&#8630; Undo</button><button id="re">&#8631; Redo</button><button id="sv">Save</button><label class="btn">Open<input id="op" type="file" multiple accept=".arvp,video/*,audio/*,image/*" hidden></label>
@@ -519,7 +519,10 @@ const base=ov?c.at:base0,pb=side=='l'&&ov?c.at:base+dur(c),sn=snapT(pb,c);
 if(sn!==null){const dt=sn-pb;if(side=='r')c.end=Math.min(c.max,Math.max(c.start+.3,c.end+dt*c.speed));else if(ov){c.at=Math.max(0,c.at+dt);c.start=Math.max(0,Math.min(c.end-.3,c.start+dt*c.speed))}else c.start=Math.max(0,Math.min(c.end-.3,c.start-dt*c.speed));showGuide(sn)}else showGuide(pb,false);
 if(ov)d.style.left=c.at*PX+'px';d.style.width=Math.max(dur(c)*PX,6)+'px'};
 h.onpointerup=()=>{h.onpointermove=null;hideGuide();render();sync();seek(Math.min(tPos,Math.max(0,total()-.01)))}}}
-function render(){const tl=$('tl'),len=Math.max(total(),...audio.map(a=>a.at+a.dur),10)+4;tl.style.width=(len*PX+80)+'px';tl.innerHTML='';
+let zoomFit=false;
+function render(){const tl=$('tl'),len=Math.max(total(),...audio.map(a=>a.at+a.dur),...txts.map(t=>t.at+(t.dur||5)),...ovs.map(o=>o.at+dur(o)),10)+4,cw=$('tlw').clientWidth;
+if(cw>200){const fp=Math.max(.05,Math.min(10,(cw-110)/len)),z=$('zm');z.min=fp;z.step='any';if(zoomFit||PX<fp)PX=fp;z.value=PX}
+tl.style.width=(len*PX+80)+'px';tl.innerHTML='';
 const rl=document.createElement('div');rl.className='ruler';const st=PX>=70?1:PX>=35?2:PX>=18?5:10;let hh='';for(let t=0;t<=len;t+=st)hh+=`<i style="left:${t*PX}px">${fmt(t)}</i>`;rl.innerHTML=hh;tl.appendChild(rl);
 LY=lay();tl.style.height=LY.h+'px';LY.rows.forEach(r=>{const l=document.createElement('div');l.className='lane'+(T(r.k).l?' lk':'');l.style.cssText=`top:${r.t}px;height:${r.h}px`;tl.appendChild(l)});hdrs();
 clips.forEach((c,i)=>{const w=dur(c)*PX,d=mk('v'+(isSelV(i)?' on ms':''),startOf(i)*PX,1,w),th=TH[c.src]||[],n=Math.max(1,Math.round(w/96)),fs=document.createElement('div');fs.className='fs';
@@ -642,7 +645,7 @@ $('tl').onpointerup=e=>{
   scr=false;
 };
 $('tl').onlostpointercapture=()=>{scr=false};$('tl').onpointercancel=()=>{scr=false};
-$('zm').oninput=e=>{PX=+e.target.value;render()};
+$('zm').oninput=e=>{PX=+e.target.value;zoomFit=PX<=+e.target.min*1.02;render()};
 /* inspector */
 Object.keys(PR).forEach(n=>{const b=document.createElement('button');b.className='pc';b.innerHTML='<canvas width="96" height="54"></canvas><span></span>';b.lastChild.textContent=n;b.firstChild.dataset.n=n;b.onclick=()=>applyPreset(n,presetIntensity);$('pr').appendChild(b)});
 Object.keys(AP).forEach(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{const q=AP[n];$('bs').value=q.bs;$('tb').value=q.tb;$('ld').value=q.ld;$('en').checked=!!q.en;$('nr').checked=!!q.nr;fx();chg();toast('Sound: '+n)};$('afp').appendChild(b)});
@@ -718,7 +721,8 @@ $('del').onclick=()=>{pause();
 
 $('ra').onchange=e=>{const[a,b]=e.target.value.split('x');cv.width=ov.width=+a;cv.height=ov.height=+b;draw();chg()};
 $('ft').onchange=e=>{fit=e.target.value;draw();chg()};
-addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.target.type!='text'){const z=e.key.toLowerCase();if(z=='z'&&!e.shiftKey){e.preventDefault();undo();return}if(z=='y'||(z=='z'&&e.shiftKey)){e.preventDefault();redo();return}if(z=='s'){e.preventDefault();$('sv').click();return}if(z=='c'){e.preventDefault();toast(cpy()?'Copied':'Select a clip first');return}if(z=='x'){e.preventDefault();cutC();return}if(z=='v'){e.preventDefault();paste();return}if(z=='d'){e.preventDefault();dup();return}}if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.code=='Space'){e.preventDefault();$('pl').click()}else if(e.key=='Delete'||e.key=='Backspace')$('del').click();else if(e.key=='s')$('sp').click();else if(e.key=='k')$('kfa').click();else if(e.key=='ArrowLeft'||e.key=='ArrowRight'){e.preventDefault();pause();scrubTo(Math.max(0,Math.min(total(),tPos+(e.key=='ArrowLeft'?-1:1)*(e.shiftKey?1:1/30))))}});
+function dupText(){const t=selT>=0&&txts[selT];if(!t){toast('Select a text clip first');return}pause();const n={...t,at:t.at+(t.dur||5)};txts.push(n);selectOnlyT(txts.length-1);render();sync();draw();chg();toast('Text duplicated')}
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.target.type!='text'){const z=e.key.toLowerCase();if(z=='d'){e.preventDefault();if(e.target.tagName!='TEXTAREA')dupText();return}if(z=='z'&&!e.shiftKey){e.preventDefault();undo();return}if(z=='y'||(z=='z'&&e.shiftKey)){e.preventDefault();redo();return}if(z=='s'){e.preventDefault();$('sv').click();return}if(z=='c'){e.preventDefault();toast(cpy()?'Copied':'Select a clip first');return}if(z=='x'){e.preventDefault();cutC();return}if(z=='v'){e.preventDefault();paste();return}if(z=='d'){e.preventDefault();dup();return}}if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.code=='Space'){e.preventDefault();$('pl').click()}else if(e.key=='Delete'||e.key=='Backspace')$('del').click();else if(e.key=='s')$('sp').click();else if(e.key=='k')$('kfa').click();else if(e.key=='ArrowLeft'||e.key=='ArrowRight'){e.preventDefault();pause();scrubTo(Math.max(0,Math.min(total(),tPos+(e.key=='ArrowLeft'?-1:1)*(e.shiftKey?1:1/30))))}});
 let vraf=0;
 async function listMics(){try{const d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind=='audioinput'),cur0=$('mic').value;$('mic').innerHTML='<option value="">Default microphone</option>'+d.map((x,i)=>`<option value="${x.deviceId}">${x.label||'Microphone '+(i+1)}</option>`).join('');$('mic').value=cur0}catch(e){}}
 navigator.mediaDevices&&(navigator.mediaDevices.ondevicechange=()=>listMics());
@@ -739,9 +743,10 @@ g.fillStyle='#000';for(const y of[-56,-38,-20]){g.fillRect(-34,y,24,6);g.fillRec
 g.lineWidth=8;g.lineCap='round';g.beginPath();g.arc(0,-12,56,.12*Math.PI,.88*Math.PI);g.stroke();
 g.fillStyle='#fff';g.fillRect(-4,44,8,34);g.beginPath();g.roundRect(-34,76,68,10,5);g.fill();g.restore()}
 let recBlk=null,recBars=[],recT0=0;
-function recBlkStart(t0){recT0=t0;recBars=[];if(recBlk)recBlk.remove();recBlk=document.createElement('div');recBlk.id='recblk';recBlk.style.cssText='position:absolute;box-sizing:border-box;border:1px solid #ff3b5c;background:rgba(255,59,92,.22);border-radius:4px;overflow:hidden;z-index:4;pointer-events:none';recBlk.innerHTML='<canvas style="position:absolute;right:0;top:0;height:100%"></canvas>';}
+function setRecBtn(on){const b=$('vo');if(b)b.classList.toggle('rec',on);document.querySelectorAll('#msub .mi').forEach(x=>{if(x.textContent.includes('Voice'))x.classList.toggle('rec',on)})}
+function recBlkStart(t0){recT0=t0;recBars=[];if(recBlk)recBlk.remove();recBlk=document.createElement('div');recBlk.id='recblk';recBlk.style.cssText='position:absolute;box-sizing:border-box;border:1px solid #ff3b5c;background:rgba(255,59,92,.22);border-radius:4px;overflow:hidden;z-index:4;pointer-events:none';recBlk.innerHTML='<canvas style="position:absolute;right:0;top:0;height:100%"></canvas><b style="position:absolute;left:6px;top:2px;font:600 10px system-ui,sans-serif;color:#fff;text-shadow:0 0 3px #000"></b>';}
 function recBlkUpdate(el,q){if(!recBlk)return;const tl=$('tl'),r=LY.rows.find(x=>x.k=='A1')||LY.rows[LY.rows.length-1];if(!tl||!r)return;if(!recBlk.isConnected)tl.appendChild(recBlk);
-const w=Math.max(4,el*PX),bi=Math.floor(el*PX/3);recBars[bi]=Math.max(recBars[bi]||0,q);
+const s=Math.floor(el);recBlk.lastChild.textContent='● REC '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0');const w=Math.max(4,el*PX),bi=Math.floor(el*PX/3);recBars[bi]=Math.max(recBars[bi]||0,q);
 recBlk.style.left=recT0*PX+'px';recBlk.style.top=r.t+2+'px';recBlk.style.height=r.h-4+'px';recBlk.style.width=w+'px';
 const cv2=recBlk.firstChild,cw=Math.min(w,3000);if(cv2.width!==cw)cv2.width=cw;cv2.style.width=cw+'px';cv2.height=r.h-4;const g=cv2.getContext('2d'),hh=r.h-4;g.clearRect(0,0,cw,hh);g.fillStyle='#fff';
 const n=Math.floor(cw/3);for(let k=0;k<n;k++){const v=recBars[bi-n+1+k]||0,bh=Math.max(2,v*hh*.95);g.fillRect(k*3,(hh-bh)/2,2,bh)}}
@@ -749,9 +754,9 @@ async function toggleVO(){if(vr){vr.stop();return}
 try{initAudio();await ac.resume();const md=navigator.mediaDevices;const ms=await md.getUserMedia({audio:{deviceId:$('mic').value?{exact:$('mic').value}:undefined,echoCancellation:true,noiseSuppression:$('vns').checked,autoGainControl:$('vns').checked}}).catch(()=>md.getUserMedia({audio:true}));listMics();
 if($('vcd').checked){for(const n of[3,2,1]){toast('Recording in '+n+' ...');await new Promise(r=>setTimeout(r,900))}}
 const ch=[],t0=tPos,ts=Date.now(),an=ac.createAnalyser();an.fftSize=256;ac.createMediaStreamSource(ms).connect(an);const buf=new Uint8Array(an.fftSize);
-const lv=()=>{an.getByteTimeDomainData(buf);let q=0;for(const v of buf)q=Math.max(q,Math.abs(v-128));const w=Math.min(100,q/128*140)+'%';$('lvl').firstChild.style.width=w;recDraw(Math.min(1,q/128*1.6));recBlkUpdate((Date.now()-ts)/1000,Math.min(1,q/128*1.6));const s=Math.floor((Date.now()-ts)/1000);$('rect').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');vraf=requestAnimationFrame(lv)};recHud.style.display='flex';recBlkStart(t0);lv();
+const lv=()=>{an.getByteTimeDomainData(buf);let q=0;for(const v of buf)q=Math.max(q,Math.abs(v-128));const w=Math.min(100,q/128*140)+'%';$('lvl').firstChild.style.width=w;recBlkUpdate((Date.now()-ts)/1000,Math.min(1,q/128*1.6));const s=Math.floor((Date.now()-ts)/1000);$('rect').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');vraf=requestAnimationFrame(lv)};window.recOn=true;setRecBtn(true);recBlkStart(t0);lv();
 vr=new MediaRecorder(ms);vr.ondataavailable=e=>ch.push(e.data);
-vr.onstop=async()=>{cancelAnimationFrame(vraf);recHud.style.display='none';if(recBlk){recBlk.remove();recBlk=null}$('lvl').firstChild.style.width='0';ms.getTracks().forEach(t=>t.stop());if(gain&&!exporting)gain.gain.value=1;const d=(Date.now()-ts)/1000;vr=null;$('vo').textContent='Voice over';$('vo2').textContent='Start recording';pause();await addA(URL.createObjectURL(new Blob(ch,{type:'audio/webm'})),'Voice over',t0,d)};
+vr.onstop=async()=>{cancelAnimationFrame(vraf);window.recOn=false;setRecBtn(false);if(recBlk){recBlk.remove();recBlk=null}$('lvl').firstChild.style.width='0';ms.getTracks().forEach(t=>t.stop());if(gain&&!exporting)gain.gain.value=1;const d=(Date.now()-ts)/1000;vr=null;$('vo').textContent='Voice over';$('vo2').textContent='Start recording';pause();await addA(URL.createObjectURL(new Blob(ch,{type:'audio/webm'})),'Voice over',t0,d)};
 vr.start();if($('vmu').checked&&gain)gain.gain.value=0;$('vo').textContent='Stop recording';$('vo2').textContent='Stop recording';if(clips.length)play()}catch(e){toast(e.name=='NotAllowedError'?'মাইকের অনুমতি বন্ধ আছে। সেটিংস থেকে Microphone চালু করুন।':e.name=='NotFoundError'?'কোনো মাইক পাওয়া যায়নি।':'Microphone not available: '+e.message)}}
 $('vo').onclick=toggleVO;$('vo2').onclick=toggleVO;
 /* export */
@@ -759,9 +764,16 @@ const isElectron=!!(window.turjo&&window.turjo.saveVideo),isCap=!!(window.Capaci
 function pickMime(){const l=isElectron?['video/webm;codecs=vp9,opus','video/webm']:['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm'];return l.find(m=>MediaRecorder.isTypeSupported(m))||''}
 $('ex').onclick=async()=>{if(!clips.length||exporting)return;await Promise.all(clips.filter(c=>c.text).map(c=>document.fonts.load(tfont(c,40),c.text)));initAudio();await ac.resume();const mt=pickMime();
 const st=new MediaStream([...cv.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
-rec=new MediaRecorder(st,{mimeType:mt||undefined,videoBitsPerSecond:16e6,audioBitsPerSecond:192e3});chunks=[];
-rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>save(new Blob(chunks,{type:rec.mimeType||'video/webm'}));
-xpShow('Exporting (real time)','This export plays the video once, so it takes about as long as the video. The PC app normally exports much faster.');exporting=true;gain.gain.value=0;rec.start(1000);tPos=0;$('ex').textContent='Exporting...';play();const _xt=Date.now(),_xi=setInterval(()=>{if(!exporting){clearInterval(_xi);return}const T=total(),f=T>0?Math.min(.99,tPos/T):0;xpP(f,mmss(tPos)+' / '+mmss(T)+' video   ·   ~'+mmss(Math.max(0,T-tPos))+' left   ·   elapsed '+mmss((Date.now()-_xt)/1000))},250)};
+rec=new MediaRecorder(st,{mimeType:mt||undefined,videoBitsPerSecond:16e6,audioBitsPerSecond:192e3});chunks=[];const sink=await makeSink((mt||'').includes('mp4')?'mp4':'webm');window.exportSink=sink;
+rec.ondataavailable=e=>{if(e.data.size)sink.push(e.data)};rec.onstop=()=>saveStream(sink);
+xpShow('Exporting (real time)','This export plays the video once, so it takes about as long as the video. The PC app normally exports much faster.');exporting=true;try{window.xwl=await navigator.wakeLock.request('screen')}catch(e){}gain.gain.value=0;rec.start(1000);tPos=0;$('ex').textContent='Exporting...';play();const _xt=Date.now(),_xi=setInterval(()=>{if(!exporting){clearInterval(_xi);return}const T=total(),f=T>0?Math.min(.99,tPos/T):0;xpP(f,mmss(tPos)+' / '+mmss(T)+' video   ·   ~'+mmss(Math.max(0,T-tPos))+' left   ·   elapsed '+mmss((Date.now()-_xt)/1000))},250)};
+/* long exports: the recording goes to disk while it plays, so the length does not matter */
+async function makeSink(ext){
+if(isElectron&&window.turjo.chunkStart){await window.turjo.chunkStart(ext);let q=Promise.resolve();return{push:b=>{q=q.then(async()=>window.turjo.chunk(await b.arrayBuffer()))},end:async()=>{await q;return window.turjo.chunkEnd()},abort:()=>window.turjo.chunkAbort()}}
+if(isCap){const P=Capacitor.Plugins,name='ar-video-pro-'+Date.now()+'.'+ext;let q=Promise.resolve(),first=true;return{push:b=>{q=q.then(async()=>{const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(b)});if(first){first=false;await P.Filesystem.writeFile({path:name,data:b64,directory:'CACHE'})}else await P.Filesystem.appendFile({path:name,data:b64,directory:'CACHE'})})},end:async()=>{await q;const u=await P.Filesystem.getUri({path:name,directory:'CACHE'});await P.Share.share({title:'AR Video Pro',url:u.uri,dialogTitle:'Save or share your video'});return{}},abort:()=>{q=q.then(()=>P.Filesystem.deleteFile({path:name,directory:'CACHE'})).catch(()=>{})}}}
+const ch=[];return{push:b=>ch.push(b),end:async()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(ch,{type:ext=='mp4'?'video/mp4':'video/webm'}));a.download='ar-video-pro.'+ext;a.click();return{}},abort:()=>{ch.length=0}}}
+async function saveStream(sink){const b=$('ex');try{b.textContent='Making MP4...';xpP(.99,'Making MP4...');const r=await sink.end();if(r&&r.ok&&r.name)toast('Saved in Downloads: '+r.name,7000);else if(r&&r.ok===false)alert('Could not save: '+r.error)}catch(err){alert('Save failed: '+err.message)}
+window.exportSink=null;if(window.xwl){try{window.xwl.release()}catch(e){}window.xwl=null}b.textContent='Export MP4';xpHide();draw()}
 function finish(){exporting=false;gain.gain.value=1;setTimeout(()=>rec.stop(),300)}
 async function save(blob){const ext=blob.type.includes('mp4')?'mp4':'webm',b=$('ex');
 try{if(isElectron){b.textContent='Making MP4...';xpP(.99,'Making MP4...');const r=await window.turjo.saveVideo(await blob.arrayBuffer(),ext);if(r.ok)toast('Saved in Downloads: '+r.name,7000);else alert('Could not save: '+r.error)}
@@ -964,7 +976,7 @@ function xpUpdate(p){
 }
 
 if(isElectron&&window.turjo.onProgress)window.turjo.onProgress(xpUpdate);
-$('xpc').onclick=()=>{if(exporting){exporting=false;pause();if(gain)gain.gain.value=1;if(rec){rec.onstop=null;try{rec.stop()}catch(e){}}xpHide();$('ex').textContent='Export MP4';draw();toast('Export canceled')}else if(isElectron&&window.turjo.cancelExport){$('xpm').textContent='Canceling...';window.turjo.cancelExport()}};
+$('xpc').onclick=()=>{if(exporting){exporting=false;pause();if(gain)gain.gain.value=1;if(rec){rec.onstop=null;try{rec.stop()}catch(e){}}if(window.exportSink){try{window.exportSink.abort()}catch(e){}window.exportSink=null}if(window.xwl){try{window.xwl.release()}catch(e){}window.xwl=null}xpHide();$('ex').textContent='Export MP4';draw();toast('Export canceled')}else if(isElectron&&window.turjo.cancelExport){$('xpm').textContent='Canceling...';window.turjo.cancelExport()}};
 async function fastExport(){const why=[];if(clips.some(c=>c.kf&&c.kf.some(k=>k.o<100||k.r)))why.push('keyframes with opacity or rotation');if(clips.some(c=>c.text&&c.ak&&c.ak!='none'))why.push('looping text animation');
 const P=u=>{const m=media.find(x=>x.u==u);return m&&m.path};if(clips.some(c=>!P(c.src))||ovs.some(o=>!P(o.src)))why.push('unknown file location');
 if(T('V1').h)why.push('hidden main track');if(why.length){toast('Using the slower exact export because of: '+why.join(', '),5000);return false}
@@ -1179,7 +1191,7 @@ Effects:['✦',[['Filters','✨',()=>panel('Filters')],['Stabilize','🎯',()=>p
 Adjust:['◐',[['Color','🎨',()=>panel('Color')],['Light','☀',()=>panel('Light')]]]};
 const sub=E('div');sub.id='msub';const main=E('div');main.id='mmain';app.append(sub,main);
 const mk=(l,i,f,c)=>{const b=E('button','mi'+(c?' '+c:''),'<i>'+i+'</i>'+l);b.onclick=f;return b};
-function open(k){[...main.children].forEach(b=>b.classList.toggle('on',b.dataset.k==k));sub.replaceChildren(...G[k][1].map(([l,i,f])=>mk(l,i,f)))}
+function open(k){[...main.children].forEach(b=>b.classList.toggle('on',b.dataset.k==k));sub.replaceChildren(...G[k][1].map(([l,i,f])=>mk(l,i,f)));setRecBtn(!!window.recOn)}
 for(const k in G){const b=mk(k,G[k][0],()=>open(k));b.dataset.k=k;main.append(b)}open('Edit');
 function sizeBars(){document.documentElement.style.setProperty('--bh',(sub.offsetHeight+main.offsetHeight)+'px')}addEventListener('resize',sizeBars);setTimeout(sizeBars,300);
 /* home screen */
