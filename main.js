@@ -5,7 +5,7 @@ const ffmpegPath = require('ffmpeg-static').replace('app.asar', 'app.asar.unpack
 const X = require('./www/exporter.js')(ffmpegPath);
 
 /* every export is saved automatically in the Downloads folder (no save dialog) */
-const FILE_PREFIX = 'AR Video poro_';
+const FILE_PREFIX = 'AR Video Pro_';
 function outFile() {
   const d = new Date(), p = n => String(n).padStart(2, '0');
   const stamp = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '_' + p(d.getHours()) + '-' + p(d.getMinutes()) + '-' + p(d.getSeconds());
