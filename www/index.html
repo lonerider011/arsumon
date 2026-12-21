@@ -1090,46 +1090,18 @@ document.querySelectorAll('input[type=range]').forEach(sl=>{
 
 <script>
 /* Built-in sound library: every track is generated here from math, no samples */
-(()=>{const R=22050,LEN=40;
-function make(name,seed){const b=new Float32Array(R*LEN),rnd=()=>(seed=(seed*16807)%2147483647)/2147483647,pick=a=>a[rnd()*a.length|0],hz=s=>220*Math.pow(2,s/12);
-const note=(t,f,d,v,k='p',f2=f)=>{const s=t*R|0,n=d*R|0;let ph=0;for(let i=0;i<n&&s+i<b.length;i++){const x=i/R,q=i/n;ph+=2*Math.PI*(f+(f2-f)*q)*(k=='f'?1+.006*Math.sin(x*33):1)/R;
-const env=k=='p'?Math.min(1,x*200)*Math.exp(-3.5*x/d):Math.min(1,x/(k=='d'?d*.35:.08))*Math.min(1,(d-x)/(k=='d'?d*.35:.15));
-b[s+i]+=v*env*(Math.sin(ph)+(k=='d'?.5*Math.sin(ph*1.004):.3*Math.sin(2*ph)+.1*Math.sin(3*ph)))}};
-const noise=(t,d,v,lp,shape=q=>Math.sin(Math.PI*q),hp=0)=>{const s=t*R|0,n=d*R|0;let y=0,z=0;for(let i=0;i<n&&s+i<b.length;i++){y+=lp*(rnd()*2-1-y);z+=.02*(y-z);b[s+i]+=v*shape(i/n)*(hp?y-z:y)}};
-const kick=(t,v)=>note(t,110,.25,v,'p',40),tick=(t,v)=>noise(t,.05,v,.9,q=>1-q,1);
-const music=(bpm,prog,scale,o)=>{const B=60/bpm;for(let i=0,t=0;t<LEN;i++,t+=B){const c=prog[(i/4|0)%prog.length];if(i%4==0)c.forEach(s=>note(t,hz(s),B*4.3,o.pad,'d'));
-if(o.bass&&i%2==0)note(t,hz(c[0]-12),B*1.6,o.bass);for(let j=0;j<o.div;j++)if(rnd()<o.fill)note(t+j*B/o.div,hz((rnd()<.5?pick(c):pick(scale))+(o.oct||12)),B*(o.hold||1.2),o.lead,o.k||'p');
-if(o.drum){kick(t,i%2?o.drum*.6:o.drum);tick(t+B/2,o.drum*.5)}}};
-const M=[0,2,4,5,7,9,11,12],m=[0,2,3,5,7,8,10,12],amb=(v,lp)=>{for(let t=0;t<LEN;t+=4)noise(t,6,v,lp)};
-const chirp=(v)=>{for(let t=.5;t<LEN-1;t+=.4+rnd()*1.6){const f=2200+rnd()*2200;for(let j=0,n=1+rnd()*5|0;j<n;j++)note(t+j*.11,f,.08,v,'f',f*(rnd()<.5?1.4:.75))}};
-({'Sad':()=>music(62,[[0,3,7],[-4,0,3],[-7,-4,0],[-5,-1,2]],m,{pad:.07,lead:.22,div:1,fill:.7,hold:2.4}),
-'Happy':()=>music(118,[[3,7,10],[-2,2,5],[0,3,7],[-4,0,3]],[3,5,7,10,12,15],{pad:.04,lead:.2,bass:.2,div:2,fill:.75,drum:.3}),
-'Excitement':()=>music(140,[[0,4,7],[5,9,12],[7,11,14],[5,9,12]],M,{pad:.05,lead:.16,bass:.25,div:4,fill:.8,drum:.45}),
-'Thriller':()=>{for(let t=0;t<LEN;t+=8){note(t,55,9,.3,'d');note(t+2,hz(pick([1,6,13])),5,.07,'d')}for(let t=0,g=1.2;t<LEN;t+=g,g=Math.max(.5,g*.975)){kick(t,.7);kick(t+.18,.5)}for(let t=6;t<LEN;t+=8)noise(t,2,.5,.15,q=>q*q*q)},
-'Indian Classical Sargam':()=>{for(let t=0;t<LEN;t+=4){note(t,hz(-12),4.5,.12,'d');note(t,hz(-5),4.5,.08,'d')}const S=[0,2,4,5,7,9,11,12],seq=[...S,...[...S].reverse(),0,2,4,2,4,5,4,5,7,5,7,9,7,9,11,9,11,12,11,9,7,5,4,2,0];for(let i=0,t=1;t<LEN-1;i++,t+=.6)note(t,hz(seq[i%seq.length]+3),.65,.25,'f')},
-'Arabian Desert':()=>{amb(.25,.03);const H=[0,1,4,5,7,8,11,12];for(let t=0;t<LEN;t+=6)note(t,110,7,.14,'d');for(let t=1,d=0;t<LEN-2;t+=d*.9){d=pick([.35,.35,.7,1.4]);note(t,hz(pick(H)+3),d,.22,'f')}for(let t=0;t<LEN;t+=2.4){kick(t,.35);tick(t+.9,.3);tick(t+1.2,.2);kick(t+1.5,.25)}},
-'Rain and Stream':()=>{amb(.35,.45);amb(.3,.08);for(let t=0;t<LEN;t+=.03+rnd()*.08){const f=500+rnd()*1400;note(t,f,.06,.03+rnd()*.04,'p',f*1.5)}},
-'Storm':()=>{amb(.6,.5);for(let t=0;t<LEN;t+=3)noise(t,5,.9,.025);for(let t=3;t<LEN-4;t+=7+rnd()*5){noise(t,.25,1,.8,q=>1-q);noise(t+.1,4.5,3,.012,q=>Math.exp(-3*q))}},
-'Birds':()=>{amb(.12,.06);chirp(.2)},
-'Camp Fire':()=>{amb(.5,.02);amb(.06,.2);for(let t=0;t<LEN;t+=.02+rnd()*.25)noise(t,.004+rnd()*.012,rnd()*rnd()*1.2,.8,q=>1-q,1)},
-'Starry Night':()=>{music(56,[[0,4,7,11],[-3,0,4,7],[-7,-3,0,4],[-5,-1,2,5]],[0,4,7,11,14],{pad:.06,lead:.08,div:2,fill:.3,oct:24,hold:3});for(let t=0;t<LEN;t+=.5)if(rnd()<.6)for(let j=0;j<3;j++)note(t+j*.06,4200,.04,.015,'f')},
-'Early Morning':()=>{music(72,[[3,7,10],[8,12,15],[10,14,17],[3,7,10]],[3,5,7,10,12,15],{pad:.06,lead:.14,div:1,fill:.6,k:'f'});chirp(.07)},
-'Slow Cry and Sigh':()=>{for(let t=0;t<LEN;t+=8){note(t,110,9,.07,'d');note(t,hz(-9),9,.05,'d');for(let j=0,x=t+1;j<3;j++,x+=1.1){const f=hz(12-j*2+pick([0,1]));note(x,f,.9,.2,'f',f*.82)}noise(t+5,2.2,.5,.12,q=>Math.sin(Math.PI*q)*(1-q))}},
-'Calm Piano':()=>music(70,[[0,4,7],[-5,-1,2],[-3,0,4],[-7,-3,0]],M,{pad:.04,lead:.24,div:2,fill:.5,hold:2}),
-'Romantic':()=>music(80,[[-4,0,3,7],[-2,2,5],[-5,-2,2],[0,3,7]],m,{pad:.07,lead:.18,bass:.12,div:2,fill:.45,k:'f'}),
-'Ocean Waves':()=>{amb(.08,.3);for(let t=0;t<LEN;t+=5+rnd()*2){noise(t,7,1.4,.05);noise(t+2,4,.35,.5)}}})[name]();
-let p=.001;for(const v of b)p=Math.max(p,Math.abs(v));const w=new DataView(new ArrayBuffer(44+b.length*2)),S=(o,s)=>[...s].forEach((c,i)=>w.setUint8(o+i,c.charCodeAt(0)));
-S(0,'RIFF');w.setUint32(4,36+b.length*2,true);S(8,'WAVEfmt ');w.setUint32(16,16,true);w.setUint16(20,1,true);w.setUint16(22,1,true);w.setUint32(24,R,true);w.setUint32(28,R*2,true);w.setUint16(32,2,true);w.setUint16(34,16,true);S(36,'data');w.setUint32(40,b.length*2,true);
-for(let i=0;i<b.length;i++)w.setInt16(44+i*2,b[i]/p*.85*Math.min(1,i/R,(b.length-i)/(R*2))*32767,true);return w.buffer}
-const names=['Sad','Happy','Excitement','Thriller','Indian Classical Sargam','Arabian Desert','Rain and Stream','Storm','Birds','Camp Fire','Starry Night','Early Morning','Slow Cry and Sigh','Calm Piano','Romantic','Ocean Waves'],made={};
-if(typeof document=='undefined'){for(const n of names){const v=new Int16Array(make(n,7),44);console.log(n,v.some(x=>Math.abs(x)>20000))}return}
-const url=n=>made[n]||(made[n]=URL.createObjectURL(new Blob([make(n,7)],{type:'audio/wav'})));
+(()=>{const FILES=[["Dark_Lotus__Sting__-_MK2.mp3", "Dark Lotus (Sting) - MK2"], ["Lonely_Tears.wav", "Lonely Tears"], ["Melancholy_Descent.wav", "Melancholy Descent"], ["Shattered_Tears.wav", "Shattered Tears"], ["Bubble_Pon_It.mp3", "Bubble Pon It"], ["Chasing_Shadows.mp3", "Chasing Shadows"], ["Echoes_of_Hunza_happy_smooth.mp3", "Echoes of Hunza (happy, smooth)"], ["illussion__scarry__surprise_Shadows_in_the_Mirror__2_.mp3", "Shadows in the Mirror (illusion, scary, surprise)"], ["Mm_Bubblepon_It.mp3", "Mm Bubblepon It"], ["sad_melody_Crying_in_the_Shadows__1_.mp3", "Crying in the Shadows (sad melody)"], ["Sargam_Slide__3_.mp3", "Sargam Slide"], ["tension_action_Shadow_Siege__2_.mp3", "Shadow Siege (tension, action)"], ["Whispered_Echoes_sad__.mp3", "Whispered Echoes (sad)"], ["Whispered_Shadows.mp3", "Whispered Shadows"], ["Whispers_in_the_Wind_calm.mp3", "Whispers in the Wind (calm)"], ["Whispers_in_the_Wind_sad_voice_red_indian.mp3", "Whispers in the Wind (sad, voice, Native American)"]],names=FILES.map(f=>f[1]),made={},pend={},durs={},TYPES={mp3:'audio/mpeg',wav:'audio/wav',m4a:'audio/mp4'};
+/* the library plays your original files exactly as they are, nothing is changed or re-encoded */
+const readFile=fn=>(isElectron&&window.turjo.readMusic)?window.turjo.readMusic(fn):new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open('GET','music/'+encodeURIComponent(fn));x.responseType='arraybuffer';x.onload=()=>(x.status==200||x.status==0)&&x.response&&x.response.byteLength?res(x.response):rej(new Error('File not found: music/'+fn));x.onerror=()=>rej(new Error('Could not read music/'+fn));x.send()});
+const url=n=>made[n]?Promise.resolve(made[n]):(pend[n]||(pend[n]=(async()=>{const f=FILES.find(x=>x[1]==n)[0],ab=await readFile(f),u=URL.createObjectURL(new Blob([ab],{type:TYPES[f.split('.').pop().toLowerCase()]||'audio/mpeg'}));made[n]=u;return u})()));
+const dur=async(n,u)=>durs[n]||(durs[n]=await new Promise(r=>{const a=new Audio(u);a.onloadedmetadata=()=>r(a.duration);a.onerror=()=>r(0)}));
 const prev=new Audio(),box=document.createElement('div');box.id='sndbox';box.style.cssText='display:none;position:fixed;z-index:99;top:60px;left:12px;width:300px;max-height:75vh;overflow:auto;background:#181a21;color:#eee;border:1px solid #444;border-radius:10px;padding:10px';
 const btn=(t,f,p)=>{const x=document.createElement('button');x.type='button';x.textContent=t;x.onclick=f;p.appendChild(x);return x};
 btn('Close',()=>{prev.pause();box.style.display='none'},box);
+const note=document.createElement('div');note.style.cssText='color:#9aa0ad;font-size:11px;margin:6px 0 2px';note.textContent='Your music library. Files are used exactly as provided.';box.appendChild(note);
 for(const n of names){const r=document.createElement('div');r.style.cssText='display:flex;gap:6px;align-items:center;margin-top:6px';r.innerHTML='<span style="flex:1">'+n+'</span>';box.appendChild(r);
-btn('▶ / ⏸',()=>{const u=url(n);if(prev.src==u&&!prev.paused)return prev.pause();prev.src=u;prev.play()},r);
-btn('Add',async()=>{prev.pause();const u=url(n);if(!media.some(x=>x.u==u)){media.push({t:'audio',u,name:n+'.wav',d:LEN,th:'',path:null});bin()}await addA(u,n,tPos,LEN);chg();toast(n+' added at the red pointer')},r)}
+btn('\u25B6 / \u23F8',async e=>{const b=e.currentTarget,old=b.textContent;if(prev.dataset.n==n&&!prev.paused){prev.pause();return}b.textContent='Loading...';b.disabled=true;try{const u=await url(n);prev.src=u;prev.dataset.n=n;prev.play()}catch(err){toast(err.message)}b.textContent=old;b.disabled=false},r);
+btn('Add',async e=>{const b=e.currentTarget,old=b.textContent;prev.pause();b.textContent='Loading...';b.disabled=true;try{const u=await url(n),d=await dur(n,u);if(!d)throw new Error('Could not read this audio file');const f=FILES.find(x=>x[1]==n)[0];if(!media.some(x=>x.u==u)){media.push({t:'audio',u,name:f,d,th:'',path:null});bin()}await addA(u,n,tPos,d);chg();toast(n+' added at the red pointer')}catch(err){toast(err.message)}b.textContent=old;b.disabled=false},r)}
 document.body.appendChild(box);
 btn('♪ Sounds',()=>{box.style.display=box.style.display=='none'?'block':'none'},document.querySelector('aside.lf .ph'));
 /* detach audio from the selected video clip */
