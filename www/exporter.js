@@ -75,6 +75,8 @@ module.exports = function (ffmpegPath) {
     const flags = fast ? ':flags=fast_bilinear' : '';
     return `scale=${w}:${h}${flags}${extra || ''}`;
   }
+  const orient = c => [c.rot === 90 ? 'transpose=1' : c.rot === 270 ? 'transpose=2' : c.rot === 180 ? 'hflip,vflip' : '', c.mx ? 'hflip' : '', c.my ? 'vflip' : ''].filter(Boolean).map(f => f + ',').join('');
+  const turned = (pr, c) => c.rot % 180 ? { ...pr, w: pr.h, h: pr.w } : pr;
   function vfx(pr, c, W, H, fit) {
     const k = (fit === 'fit' ? Math.min : Math.max)(W / pr.w, H / pr.h) * c.s, tw = Math.max(2, Math.round(pr.w * k / 2) * 2), th = Math.max(2, Math.round(pr.h * k / 2) * 2);
     return [scaleFilter(tw, th, 'fast'), ...grade(c)].join(',') + (c.r ? `,format=rgba,rotate=${(c.r * Math.PI / 180).toFixed(4)}:ow='hypot(iw,ih)':oh=ow:c=none` : '')
@@ -107,10 +109,10 @@ module.exports = function (ffmpegPath) {
   async function build(j, tmp, stage) {
     const W = j.W, H = j.H, F = [], INP = [], AL = []; let n = 0;
     const wr = (buf, ext) => { const f = path.join(tmpd, `arvp-${Date.now()}-${tmp.length}.${ext}`); fs.writeFileSync(f, Buffer.from(buf)); tmp.push(f); return f; };
-    const add = (p, pre = [], hw = false) => { INP.push({ p, pre: pre.map(String), hw }); return n++; };
+    const add = (p, pre = [], hw = false) => { if (/\.(jpe?g|png|webp|bmp)$/i.test(p) && pre.includes('-ss')) { pre = ['-loop', '1', '-framerate', '30', '-t', pre[pre.indexOf('-t') + 1]]; hw = false; } INP.push({ p, pre: pre.map(String), hw }); return n++; };
     const C = j.clips, durs = C.map(c => (c.end - c.start) / c.speed);
     for (let i = 0; i < C.length; i++) {
-      const c = C[i], pr = await probe(c.p), len = c.end - c.start, d = durs[i].toFixed(3), ix = add(c.p, ['-ss', c.start, '-t', len], true);
+      const c = C[i], pr = turned(await probe(c.p), c), len = c.end - c.start, d = durs[i].toFixed(3), ix = add(c.p, ['-ss', c.start, '-t', len], true);
       const pre = `setpts=(PTS-STARTPTS)/${c.speed},fps=30,`; /* fps=30 always: xfade/overlay need a constant frame rate */
       if (c.stab && stage) stage({ stage: 'stab', msg: `Clip ${i + 1} of ${C.length}` });
       const st = await stabChain(c, pre, len, i, tmp);
@@ -120,7 +122,7 @@ module.exports = function (ffmpegPath) {
         const yaw = (c.yaw || 0).toFixed(2), pitch = (c.pitch || 0).toFixed(2), fov = (c.fov || 90).toFixed(1);
         v360f = `v360=e:flat:yaw=${yaw}:pitch=${pitch}:h_fov=${fov}:w=${W}:h=${H},`;
       }
-      const base = `[${ix}:v]${pre}${st}${v360f}`, grd = grade(c), kf = c.kf && c.kf.length ? c.kf : null;
+      const base = `[${ix}:v]${pre}${st}${v360f}${orient(c)}`, grd = grade(c), kf = c.kf && c.kf.length ? c.kf : null;
       const ident = c.s === 1 && !c.x && !c.y && (c.o ?? 100) >= 100 && !c.r && !(c.is360 && !c.keep360);
       if (!kf && ident) {
         const fl = (j.exportMode === 'fast') ? ':flags=fast_bilinear' : '';
@@ -156,7 +158,7 @@ module.exports = function (ffmpegPath) {
     for (let i = 0; i < O.length; i++) {
       const o = O[i], pr = await probe(o.p), ix = add(o.p, ['-ss', o.start, '-t', o.end - o.start], true);
       if (o.vis !== false) {
-        F.push(`[${ix}:v]setpts=(PTS-STARTPTS)/${o.speed}+${o.at}/TB,${vfx(pr, o, W, H, 'fit')}[o${i}]`);
+        F.push(`[${ix}:v]setpts=(PTS-STARTPTS)/${o.speed}+${o.at}/TB,${orient(o)}${vfx(turned(pr, o), o, W, H, 'fit')}[o${i}]`);
         F.push(`${lab}[o${i}]overlay=${pos(o, W, H)}:eof_action=pass[m${i}]`); lab = `[m${i}]`;
       }
       if (pr.a && !o.mute) { const ms = Math.round(o.at * 1000); F.push(`[${ix}:a]asetpts=PTS-STARTPTS,${atempo(o.speed)},volume=${o.vol},aresample=48000,aformat=channel_layouts=stereo,adelay=${ms}|${ms}[ao${i}]`); AL.push(`[ao${i}]`); }
