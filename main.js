@@ -71,7 +71,12 @@ ipcMain.handle('chunk-end', async () => {
 ipcMain.handle('chunk-abort', () => { if (chunkJob) { try { fs.unlinkSync(chunkJob.tmp); } catch (x) { } chunkJob = null; } return true; });
 
 /* music library: send an original audio file from www/music untouched */
-ipcMain.handle('read-music', (e, name) => fs.readFileSync(path.join(__dirname, 'www', 'music', path.basename(String(name)))));
+ipcMain.handle('read-music', (e, name) => {
+  const n = path.basename(String(name));
+  const rp = process.resourcesPath, dirs = [path.join(__dirname, 'www', 'music'), rp && path.join(rp, 'app.asar.unpacked', 'www', 'music'), rp && path.join(rp, 'music'), path.join(path.dirname(process.execPath), 'music')].filter(Boolean);
+  for (const d of dirs) { try { const f = path.join(d, n); if (fs.existsSync(f)) return fs.readFileSync(f); } catch (x) { } }
+  throw new Error('The music file "' + n + '" is not inside this app. Put the music folder in www/music and build again.');
+});
 
 /* fast export: ffmpeg builds the whole timeline without playing it (GPU encoder when available) */
 let ctl = null;
