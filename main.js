@@ -70,6 +70,9 @@ ipcMain.handle('chunk-end', async () => {
 });
 ipcMain.handle('chunk-abort', () => { if (chunkJob) { try { fs.unlinkSync(chunkJob.tmp); } catch (x) { } chunkJob = null; } return true; });
 
+/* music library: send an original audio file from www/music untouched */
+ipcMain.handle('read-music', (e, name) => fs.readFileSync(path.join(__dirname, 'www', 'music', path.basename(String(name)))));
+
 /* fast export: ffmpeg builds the whole timeline without playing it (GPU encoder when available) */
 let ctl = null;
 ipcMain.handle('fast-export', async (e, j) => {
