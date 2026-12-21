@@ -75,7 +75,15 @@ ipcMain.handle('read-music', (e, name) => {
   const n = path.basename(String(name));
   const rp = process.resourcesPath, dirs = [path.join(__dirname, 'www', 'music'), rp && path.join(rp, 'app.asar.unpacked', 'www', 'music'), rp && path.join(rp, 'music'), path.join(path.dirname(process.execPath), 'music')].filter(Boolean);
   for (const d of dirs) { try { const f = path.join(d, n); if (fs.existsSync(f)) return fs.readFileSync(f); } catch (x) { } }
-  throw new Error('The music file "' + n + '" is not inside this app. Put the music folder in www/music and build again.');
+  throw new Error('Music file "' + n + '" was not found. Looked in: ' + dirs.join(' | ') + '. Make sure www/music is uploaded to GitHub and included by the build (package.json "files").');
+});
+
+/* music library: list every audio file inside the music folder */
+ipcMain.handle('list-music', () => {
+  const rp = process.resourcesPath, dirs = [path.join(__dirname, 'www', 'music'), rp && path.join(rp, 'app.asar.unpacked', 'www', 'music'), rp && path.join(rp, 'music'), path.join(path.dirname(process.execPath), 'music')].filter(Boolean);
+  const all = new Set();
+  for (const d of dirs) { try { fs.readdirSync(d).forEach(f => { if (/\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(f)) all.add(f); }); } catch (x) { } }
+  return [...all].sort((a, b) => a.localeCompare(b));
 });
 
 /* fast export: ffmpeg builds the whole timeline without playing it (GPU encoder when available) */
