@@ -1,8 +1,22 @@
-const { app, BrowserWindow, Menu, ipcMain } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog } = require('electron');
 const path = require('path'), fs = require('fs'), os = require('os');
 const { spawn } = require('child_process');
 const ffmpegPath = require('ffmpeg-static').replace('app.asar', 'app.asar.unpacked');
 const X = require('./www/exporter.js')(ffmpegPath);
+
+/* long exports and big projects need memory: raise the limit and keep a log of any crash */
+try { app.commandLine.appendSwitch('js-flags', '--max-old-space-size=8192'); } catch (x) { }
+const logPath = () => path.join(app.getPath('userData'), 'arvp-log.txt');
+const log = m => { try { fs.appendFileSync(logPath(), new Date().toISOString() + ' ' + m + '\n'); } catch (x) { } };
+process.on('uncaughtException', e => log('uncaughtException ' + (e && e.stack || e)));
+process.on('unhandledRejection', e => log('unhandledRejection ' + (e && e.stack || e)));
+try {
+  app.on('child-process-gone', (e, d) => log('child-process-gone ' + JSON.stringify(d)));
+  app.on('render-process-gone', (e, wc, d) => {
+    log('render-process-gone ' + JSON.stringify(d));
+    if (dialog) dialog.showMessageBox({ type: 'error', title: 'AR Video Pro', message: 'The editor window stopped working (reason: ' + d.reason + ').', detail: 'The details were saved in:\n' + logPath() + '\n\nIf this happened during an export, please tell the reason shown above.' }).then(() => { try { createWindow(); } catch (x) { } });
+  });
+} catch (x) { }
 
 /* every export is saved automatically in the Downloads folder (no save dialog) */
 const FILE_PREFIX = 'AR Video Pro_';
@@ -94,6 +108,7 @@ ipcMain.handle('fast-export', async (e, j) => {
   ctl = {};
   const send = p => { try { win.webContents.send('fast-progress', p); } catch (x) { } };
   const r = await X.exportVideo(j, filePath, { ctl, onProgress: send });
+  if (!r.ok && !r.canceled) log('fast-export failed: ' + JSON.stringify(r).slice(0, 800));
   ctl = null;
   if (r.ok) { r.name = path.basename(filePath); r.file = filePath; }
   return r;
