@@ -20,16 +20,47 @@ try {
 
 /* every export is saved automatically in the Downloads folder (no save dialog) */
 const FILE_PREFIX = 'AR Video Pro_';
-function outFile() {
+function outFile(dir, ext) {
   const d = new Date(), p = n => String(n).padStart(2, '0');
   const stamp = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '_' + p(d.getHours()) + '-' + p(d.getMinutes()) + '-' + p(d.getSeconds());
-  const dir = app.getPath('downloads');
+  dir = dir || app.getPath('downloads'); ext = ext || '.mp4';
   try { fs.mkdirSync(dir, { recursive: true }); } catch (x) { }
-  let f = path.join(dir, FILE_PREFIX + stamp + '.mp4'), n = 1;
-  while (fs.existsSync(f)) f = path.join(dir, FILE_PREFIX + stamp + '_' + (n++) + '.mp4');
+  let f = path.join(dir, FILE_PREFIX + stamp + ext), n = 1;
+  while (fs.existsSync(f)) f = path.join(dir, FILE_PREFIX + stamp + '_' + (n++) + ext);
   return f;
 }
-
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const tmpName = ext => path.join(os.tmpdir(), 'arvp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7) + ext);
+/* the finished video is made in the temp folder first and then copied to Downloads. Writing straight into
+   Downloads can fail on Windows when antivirus or OneDrive touches the new file, so the copy is retried
+   and other folders are tried if Downloads cannot be written */
+async function deliver(src, ext) {
+  const dirs = [app.getPath('downloads')];
+  for (const k of ['desktop', 'documents']) { try { dirs.push(app.getPath(k)); } catch (x) { } }
+  dirs.push(os.homedir());
+  let last = '';
+  for (const d of dirs) for (let i = 0; i < 4; i++) {
+    try { const f = outFile(d, ext); fs.copyFileSync(src, f); try { fs.unlinkSync(src); } catch (x) { } return { ok: true, name: path.basename(f), file: f }; }
+    catch (x) { last = String(x); await sleep(600); }
+  }
+  log('deliver failed: ' + last);
+  return { ok: false, error: 'Could not copy the finished video into your Downloads folder (' + last + '). It was kept at: ' + src };
+}
+/* run ffmpeg and return a short, readable reason if it fails */
+function runFfmpeg(args) {
+  return new Promise(res => {
+    const p = spawn(ffmpegPath, args); let head = '', tail = '';
+    p.stderr.on('data', d => { const s = String(d); if (head.length < 4000) head += s; tail = (tail + s).slice(-8000); });
+    p.on('close', c => {
+      if (c === 0) return res({ ok: true });
+      const lines = (head + '\n' + tail).split(/[\r\n]+/).filter(l => /error|invalid|fail|denied|no space|unable|cannot|could not|not found|permission|trailer|muxing/i.test(l) && !/^\s*frame=/.test(l));
+      const uniq = [...new Set(lines)].slice(-5).join(' | ');
+      log('ffmpeg failed (code ' + c + '): ' + (uniq || tail.slice(-1500)));
+      res({ ok: false, error: uniq || tail.slice(-400).replace(/\s+/g, ' ') });
+    });
+    p.on('error', x => res({ ok: false, error: String(x) }));
+  });
+}
 function createWindow() {
   const win = new BrowserWindow({ width: 1280, height: 820, backgroundColor: '#0e0f13',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false } });
@@ -52,15 +83,25 @@ function createWindow() {
 }
 
 /* convert a recorded WebM (or copy an MP4) into the final MP4 in Downloads */
-function finishVideo(tmp, ext) {
-  const filePath = outFile(), name = path.basename(filePath);
-  if (ext === 'mp4') { try { fs.copyFileSync(tmp, filePath); fs.unlinkSync(tmp); return Promise.resolve({ ok: true, name, file: filePath }); } catch (x) { return Promise.resolve({ ok: false, error: String(x) }); } }
-  return new Promise(res => {
-    const p = spawn(ffmpegPath, ['-y', '-i', tmp, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', filePath]);
-    let err = ''; p.stderr.on('data', d => { err = (err + d).slice(-400); });
-    p.on('close', c => { fs.unlink(tmp, () => {}); res(c === 0 ? { ok: true, name, file: filePath } : { ok: false, error: err }); });
-    p.on('error', x => res({ ok: false, error: String(x) }));
-  });
+async function finishVideo(tmp, ext) {
+  if (ext === 'mp4') return deliver(tmp, '.mp4');
+  const base = ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '192k'];
+  const tries = [
+    [...base.slice(0, 2), '-preset', 'veryfast', '-crf', '19', ...base.slice(2), '-movflags', '+faststart'],
+    [...base.slice(0, 2), '-preset', 'veryfast', '-crf', '21', ...base.slice(2)],
+    [...base.slice(0, 2), '-preset', 'ultrafast', '-crf', '23', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', ...base.slice(2)]
+  ];
+  let lastErr = '';
+  for (const t of tries) {
+    const out = tmpName('.mp4'), r = await runFfmpeg(['-y', '-i', tmp, ...t, out]);
+    let size = 0; try { size = fs.statSync(out).size; } catch (x) { }
+    if (r.ok && size > 1000) { const d = await deliver(out, '.mp4'); if (d.ok) { try { fs.unlinkSync(tmp); } catch (x) { } } return d; }
+    lastErr = r.error || 'output was empty'; try { fs.unlinkSync(out); } catch (x) { }
+  }
+  /* last resort: keep the recording itself so the export is never lost */
+  const raw = await deliver(tmp, '.webm');
+  if (raw.ok) return { ...raw, note: 'The video could not be converted to MP4 (' + lastErr + '). Your export was saved as a WebM file instead, it plays in most players and can be converted later.' };
+  return { ok: false, error: lastErr };
 }
 
 /* exact (real time) export, small file in one piece */
@@ -104,13 +145,14 @@ ipcMain.handle('list-music', () => {
 let ctl = null;
 ipcMain.handle('fast-export', async (e, j) => {
   const win = BrowserWindow.fromWebContents(e.sender);
-  const filePath = outFile();
+  const filePath = tmpName('.mp4');
   ctl = {};
   const send = p => { try { win.webContents.send('fast-progress', p); } catch (x) { } };
   const r = await X.exportVideo(j, filePath, { ctl, onProgress: send });
   if (!r.ok && !r.canceled) log('fast-export failed: ' + JSON.stringify(r).slice(0, 800));
   ctl = null;
-  if (r.ok) { r.name = path.basename(filePath); r.file = filePath; }
+  if (r.ok) { const d = await deliver(filePath, '.mp4'); if (d.ok) { r.name = d.name; r.file = d.file; } else { r.ok = false; r.error = d.error; } }
+  else { try { fs.unlinkSync(filePath); } catch (x) { } }
   return r;
 });
 ipcMain.handle('cancel-export', () => { if (ctl) { ctl.canceled = true; if (ctl.p) ctl.p.kill(); } });
