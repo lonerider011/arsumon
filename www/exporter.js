@@ -37,7 +37,7 @@ module.exports = function (ffmpegPath) {
       balanced: ['-c:v', 'h264_amf', '-quality', 'balanced', '-rc', 'cqp', '-qp_i', '22', '-qp_p', '24', '-qp_b', '24', '-g', '48'],
       quality: ['-c:v', 'h264_amf', '-quality', 'quality', '-rc', 'cqp', '-qp_i', '19', '-qp_p', '21', '-qp_b', '21', '-g', '48'] },
     { id: 'x264', codec: 'libx264', name: 'CPU',
-      fast: ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '26', '-tune', 'zerolatency', '-g', '60', '-bf', '0', '-refs', '1', '-subq', '0', '-me_method', 'dia', '-trellis', '0', '-aq-mode', '0'],
+      fast: ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '26', '-g', '60', '-bf', '0', '-refs', '1', '-subq', '0', '-me_method', 'dia', '-trellis', '0', '-aq-mode', '0'],
       balanced: ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-g', '48', '-bf', '0'],
       quality: ['-c:v', 'libx264', '-preset', 'fast', '-crf', '19', '-g', '48'] }
   ];
